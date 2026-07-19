@@ -1,0 +1,126 @@
+package view
+
+import "fmt"
+
+// Page is the full plan view: header, staging area, filter, library.
+templ Page(recipes []Recipe, staged []StagedMeal, week []Day) {
+	@Layout() {
+		@Header(week)
+		@Staging(staged, week)
+		@Filter()
+		@Library(recipes)
+	}
+}
+
+templ Header(week []Day) {
+	<header class="header">
+		<div class="header-row">
+			<div class="brand">
+				<span class="wordmark">mise</span>
+				<span class="week-range">
+					{ week[0].DOW } { fmt.Sprint(week[0].Date) } — { week[6].DOW } { fmt.Sprint(week[6].Date) }
+				</span>
+			</div>
+			<div class="toggle">
+				<button class="toggle-btn active" aria-label="plan">@templ.Raw(IconSVG("list", 15))</button>
+				<button class="toggle-btn" aria-label="week">@templ.Raw(IconSVG("calendar", 15))</button>
+			</div>
+		</div>
+	</header>
+}
+
+templ Staging(staged []StagedMeal, week []Day) {
+	<section id="staging" class="staging">
+		<div class="staging-head">
+			<span class="staging-label">STAGED · NEXT 7 DAYS</span>
+			<span class="staging-count">
+				{ fmt.Sprintf("%d meal%s", len(staged), plural(len(staged))) }
+				if unassignedCount(staged) > 0 {
+					<span class="count-gold"> · { fmt.Sprintf("%d to set", unassignedCount(staged)) }</span>
+				}
+			</span>
+		</div>
+		<div class="staging-list">
+			if len(staged) == 0 {
+				<div class="empty">Swipe a recipe right to plan it for the week.</div>
+			} else {
+				for _, s := range staged {
+					@StagedRow(s, week)
+				}
+			}
+		</div>
+	</section>
+}
+
+templ StagedRow(s StagedMeal, week []Day) {
+	<div class="row staged-row">
+		<div class="row-inner">
+			@Bullet(true)
+			if s.Recipe.Grad != "" || s.Recipe.PhotoPath != "" {
+				@templ.Raw(ThumbHTML(s.Recipe, 26))
+			}
+			<span class="row-name">{ s.Recipe.Name }</span>
+			@DayChip(FindDay(week, s.Day))
+			<button class="icon-btn" aria-label="open recipe">@templ.Raw(IconSVG("book", 16))</button>
+			<button class="icon-btn" aria-label="remove">@templ.Raw(IconSVG("x", 16))</button>
+		</div>
+	</div>
+}
+
+templ DayChip(d *Day) {
+	if d != nil {
+		<button class="chip chip-set">
+			{ d.DOW } { fmt.Sprint(d.Date) }
+			if d.IsToday {
+				<span class="today-dot"></span>
+			}
+		</button>
+	} else {
+		<button class="chip">SET DAY</button>
+	}
+}
+
+templ Filter() {
+	<div class="filter">
+		<div class="filter-box">
+			@templ.Raw(IconSVG("search", 16))
+			<input class="filter-input" placeholder="Filter recipes…"/>
+		</div>
+	</div>
+}
+
+templ Library(recipes []Recipe) {
+	<section class="library">
+		for _, r := range recipes {
+			@RecipeRow(r)
+		}
+	</section>
+}
+
+templ RecipeRow(r Recipe) {
+	<div class="row library-row">
+		<div class="row-inner">
+			@Bullet(r.StagedCount > 0)
+			if r.Grad != "" || r.PhotoPath != "" {
+				@templ.Raw(ThumbHTML(r, 28))
+			}
+			<span class="row-name">{ r.Name }</span>
+			if r.SourceURL != "" {
+				<span class="link-glyph">@templ.Raw(IconSVG("link", 13))</span>
+			}
+			if r.StagedCount > 0 {
+				<span class="badge">×{ fmt.Sprint(r.StagedCount) }</span>
+			}
+			<span class="minutes">{ fmt.Sprint(r.Minutes) }m</span>
+			<button class="book-btn" aria-label="open recipe">@templ.Raw(IconSVG("book", 15))</button>
+		</div>
+	</div>
+}
+
+templ Bullet(filled bool) {
+	if filled {
+		<span class="bullet bullet-filled"></span>
+	} else {
+		<span class="bullet"></span>
+	}
+}
