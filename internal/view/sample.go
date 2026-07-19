@@ -61,6 +61,12 @@ func pickToggle(id int) string {
 	return fmt.Sprintf("$openPicker = ($openPicker == %d ? 0 : %d)", id, id)
 }
 
+// pickToggleStop is pickToggle for inner buttons: it also stops the click from
+// bubbling to the row-inner (which would toggle the picker a second time).
+func pickToggleStop(id int) string {
+	return "evt.stopPropagation(); " + pickToggle(id)
+}
+
 // FilterShow builds the Datastar data-show expression for a library row: the row
 // is visible when the filter is empty or the (lowercase) searchable text contains
 // the (lowercased) filter input. searchable must already be lowercased. The

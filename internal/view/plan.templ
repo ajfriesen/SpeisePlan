@@ -55,15 +55,15 @@ templ Staging(staged []StagedMeal, week []Day) {
 templ StagedRow(s StagedMeal, week []Day) {
 	<div class="staged-item">
 		<div class="row staged-row">
-			<div class="row-inner">
+			<div class="row-inner" data-on:click={ pickToggle(s.ID) }>
 				@Bullet(true)
 				if s.Recipe.PhotoPath != "" {
 					@templ.Raw(ThumbHTML(s.Recipe, 26))
 				}
 				<span class="row-name">{ s.Recipe.Name }</span>
 				@DayChip(FindDay(week, s.Day), s.ID)
-				<button class="icon-btn" aria-label="open recipe">@templ.Raw(IconSVG("book", 16))</button>
-				<button class="icon-btn" aria-label="remove" data-on:click={ fmt.Sprintf("@delete('/staged/%d')", s.ID) }>@templ.Raw(IconSVG("x", 16))</button>
+				<button class="icon-btn" aria-label="open recipe" data-on:click="evt.stopPropagation()">@templ.Raw(IconSVG("book", 16))</button>
+				<button class="icon-btn" aria-label="remove" data-on:click={ fmt.Sprintf("evt.stopPropagation(); @delete('/staged/%d')", s.ID) }>@templ.Raw(IconSVG("x", 16))</button>
 			</div>
 		</div>
 		@DayPicker(s.ID, week, s.Day)
@@ -72,14 +72,14 @@ templ StagedRow(s StagedMeal, week []Day) {
 
 templ DayChip(d *Day, id int) {
 	if d != nil {
-		<button class="chip chip-set" data-on:click={ pickToggle(id) }>
+		<button class="chip chip-set" data-on:click={ pickToggleStop(id) }>
 			{ d.DOW } { fmt.Sprint(d.Date) }
 			if d.IsToday {
 				<span class="today-dot"></span>
 			}
 		</button>
 	} else {
-		<button class="chip" data-on:click={ pickToggle(id) }>SET DAY</button>
+		<button class="chip" data-on:click={ pickToggleStop(id) }>SET DAY</button>
 	}
 }
 

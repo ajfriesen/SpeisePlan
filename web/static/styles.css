@@ -77,11 +77,20 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
 
 /* --- rows (shared) --- */
 .row { position: relative; overflow: hidden; background: var(--panel); }
-.row-inner { display: flex; align-items: center; background: var(--panel); }
 .row-name { flex: 1; font-size: 15px; font-weight: 500; }
+.row-inner {
+  display: flex; align-items: center; background: var(--panel);
+  cursor: pointer; user-select: none; -webkit-user-select: none;
+}
 
 .staged-row .row-inner { gap: 10px; padding: 9px 14px 9px 20px; border-bottom: 1px solid var(--line); }
-.library-row .row-inner { gap: 11px; padding: 10px 16px 10px 20px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.library-row .row-inner { gap: 11px; padding: 10px 16px 10px 20px; border-bottom: 1px solid var(--line); }
+
+/* green confirmation flash on a successful library-row tap */
+.row-flash {
+  position: absolute; inset: 0; background: var(--green-tint);
+  pointer-events: none; animation: flash .32s ease-out;
+}
 
 /* --- day picker --- */
 .day-picker {
