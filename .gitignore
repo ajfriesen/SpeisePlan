@@ -7,6 +7,10 @@
 # runtime data (db + uploaded photos, not embedded)
 /data/
 
+# Mealie export (user data, one-time import source)
+/recipes/
+/mealie-export.zip
+
 # go
 /vendor/
 

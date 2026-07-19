@@ -10,6 +10,10 @@ generate:
 seed:
     go run ./cmd/seed
 
+# Import a Mealie export (unpacked to recipes/<slug>/<slug>.json). Use -wipe for a clean slate.
+import *ARGS:
+    go run ./cmd/import {{ARGS}}
+
 # Tidy go.mod / go.sum
 tidy: generate
     go mod tidy
