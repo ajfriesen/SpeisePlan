@@ -96,7 +96,7 @@ templ Staging(staged []StagedMeal, week []Day) {
 		</div>
 		<div class="staging-list">
 			if len(staged) == 0 {
-				<div class="empty">Swipe a recipe right to plan it for the week.</div>
+				<div class="empty">Tap a recipe below to plan it for the week.</div>
 			} else {
 				for _, s := range staged {
 					@StagedRow(s, week, staged)

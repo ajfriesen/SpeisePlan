@@ -5,6 +5,8 @@ package main
 import (
 	"context"
 	"log"
+	"os"
+	"path/filepath"
 
 	db "mise/internal/db/gen"
 	"mise/internal/store"
@@ -65,7 +67,11 @@ var seed = []seedRecipe{
 }
 
 func main() {
-	st, err := store.Open("data/mise.db")
+	dataDir := os.Getenv("MISE_DATA")
+	if dataDir == "" {
+		dataDir = "data"
+	}
+	st, err := store.Open(filepath.Join(dataDir, "mise.db"))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -113,5 +119,5 @@ func main() {
 		}
 	}
 
-	log.Printf("seeded %d recipes into data/mise.db", len(seed))
+	log.Printf("seeded %d recipes into %s", len(seed), filepath.Join(dataDir, "mise.db"))
 }

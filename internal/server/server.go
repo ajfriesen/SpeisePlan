@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"crypto/subtle"
 	"fmt"
 	"io"
 	"io/fs"
@@ -22,20 +23,44 @@ import (
 	"mise/web"
 )
 
-// Server wires routing and holds shared dependencies.
-type Server struct {
-	mux *http.ServeMux
-	st  *store.Store
+// Config holds runtime options for the server.
+type Config struct {
+	PhotoDir string // writable dir for uploaded photos
+	Password string // if non-empty, require HTTP basic auth
 }
 
-func New(st *store.Store) *Server {
-	s := &Server{mux: http.NewServeMux(), st: st}
+// Server wires routing and holds shared dependencies.
+type Server struct {
+	mux      *http.ServeMux
+	st       *store.Store
+	photoDir string
+	password string
+}
+
+func New(st *store.Store, cfg Config) *Server {
+	s := &Server{
+		mux:      http.NewServeMux(),
+		st:       st,
+		photoDir: cfg.PhotoDir,
+		password: cfg.Password,
+	}
 	s.routes()
 	return s
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if s.password != "" && !s.authOK(r) {
+		w.Header().Set("WWW-Authenticate", `Basic realm="mise"`)
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
 	s.mux.ServeHTTP(w, r)
+}
+
+// authOK accepts any username with the configured shared password.
+func (s *Server) authOK(r *http.Request) bool {
+	_, pass, ok := r.BasicAuth()
+	return ok && subtle.ConstantTimeCompare([]byte(pass), []byte(s.password)) == 1
 }
 
 func (s *Server) routes() {
@@ -62,7 +87,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /fragments/week", s.fragWeek)
 
 	// Uploaded photos, served from the writable dir on disk.
-	s.mux.Handle("GET /photos/", http.StripPrefix("/photos/", http.FileServer(http.Dir(photoDir))))
+	s.mux.Handle("GET /photos/", http.StripPrefix("/photos/", http.FileServer(http.Dir(s.photoDir))))
 }
 
 // fragPlan swaps #main back to the plan view (fresh from the DB).
@@ -96,8 +121,6 @@ func (s *Server) fragWeek(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-const photoDir = "web/photos"
-
 // setPhoto sets a recipe's photo from either a pasted URL (rphoto signal) or an
 // uploaded file (multipart), then patches the hero, library row and staging.
 func (s *Server) setPhoto(w http.ResponseWriter, r *http.Request) {
@@ -120,12 +143,12 @@ func (s *Server) setPhoto(w http.ResponseWriter, r *http.Request) {
 		if ext == "" {
 			ext = ".jpg"
 		}
-		if err := os.MkdirAll(photoDir, 0o755); err != nil {
+		if err := os.MkdirAll(s.photoDir, 0o755); err != nil {
 			http.Error(w, "save failed", http.StatusInternalServerError)
 			return
 		}
 		name := fmt.Sprintf("%d%s", id, ext)
-		out, err := os.Create(filepath.Join(photoDir, name))
+		out, err := os.Create(filepath.Join(s.photoDir, name))
 		if err != nil {
 			http.Error(w, "save failed", http.StatusInternalServerError)
 			return
