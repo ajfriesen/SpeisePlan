@@ -45,6 +45,138 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /stage/{recipeID}", s.stage)
 	s.mux.HandleFunc("POST /staged/{id}/day/{day}", s.assignDay)
 	s.mux.HandleFunc("DELETE /staged/{id}", s.removeStaged)
+
+	// Recipe detail sheet.
+	s.mux.HandleFunc("GET /recipe/{id}", s.openRecipe)
+	s.mux.HandleFunc("POST /recipe/{id}", s.saveRecipe)
+	s.mux.HandleFunc("POST /recipe", s.createRecipe)
+}
+
+// recipeForm mirrors the detail sheet's Datastar signals.
+type recipeForm struct {
+	Name        string `json:"rname"`
+	Minutes     string `json:"rmin"`
+	Tag         string `json:"rtag"`
+	Source      string `json:"rsource"`
+	Method      string `json:"rmethod"`
+	Ingredients string `json:"ringredients"`
+}
+
+// openRecipe patches the #sheet container with the recipe detail sheet.
+func (s *Server) openRecipe(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.Error(w, "bad recipe id", http.StatusBadRequest)
+		return
+	}
+	rec, err := s.st.Q.GetRecipe(ctx, id)
+	if err != nil {
+		http.Error(w, "recipe not found", http.StatusNotFound)
+		return
+	}
+	ings, _ := s.st.Q.ListIngredients(ctx, id)
+	texts := make([]string, len(ings))
+	for i, in := range ings {
+		texts[i] = in.Text
+	}
+	sse := datastar.NewSSE(w, r)
+	if html, err := renderString(ctx, view.Detail(recipeViewFromRecipe(rec), texts)); err == nil {
+		_ = sse.PatchElements(html)
+	}
+}
+
+// saveRecipe persists the edited fields (ingredients via the replace pattern in
+// a transaction), then patches staging + the library row and closes the sheet.
+func (s *Server) saveRecipe(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.Error(w, "bad recipe id", http.StatusBadRequest)
+		return
+	}
+	var form recipeForm
+	if err := datastar.ReadSignals(r, &form); err != nil {
+		http.Error(w, "bad signals", http.StatusBadRequest)
+		return
+	}
+	minutes, _ := strconv.Atoi(strings.TrimSpace(form.Minutes))
+
+	rec, err := s.st.Q.GetRecipe(ctx, id) // preserve existing photo_path
+	if err != nil {
+		http.Error(w, "recipe not found", http.StatusNotFound)
+		return
+	}
+
+	tx, err := s.st.DB.BeginTx(ctx, nil)
+	if err != nil {
+		http.Error(w, "save failed", http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback()
+	q := s.st.Q.WithTx(tx)
+	if err := q.UpdateRecipe(ctx, db.UpdateRecipeParams{
+		Name: form.Name, Minutes: int64(minutes), Tag: form.Tag,
+		SourceUrl: form.Source, Method: form.Method, PhotoPath: rec.PhotoPath, ID: id,
+	}); err != nil {
+		http.Error(w, "save failed", http.StatusInternalServerError)
+		log.Printf("update recipe %d: %v", id, err)
+		return
+	}
+	if err := q.DeleteIngredients(ctx, id); err != nil {
+		http.Error(w, "save failed", http.StatusInternalServerError)
+		return
+	}
+	for i, line := range splitLines(form.Ingredients) {
+		if err := q.InsertIngredient(ctx, db.InsertIngredientParams{RecipeID: id, Position: int64(i), Text: line}); err != nil {
+			http.Error(w, "save failed", http.StatusInternalServerError)
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		http.Error(w, "save failed", http.StatusInternalServerError)
+		return
+	}
+
+	sse := datastar.NewSSE(w, r)
+	s.patchStaging(ctx, sse)
+	if rows, err := s.st.Q.ListRecipes(ctx); err == nil {
+		if rv, ok := findRecipe(rows, id); ok {
+			if html, err := renderString(ctx, view.RecipeRow(rv)); err == nil {
+				_ = sse.PatchElements(html)
+			}
+		}
+	}
+	_ = sse.PatchElements(`<div id="sheet"></div>`)
+}
+
+// createRecipe creates a recipe named after the current filter, re-renders the
+// library, clears the filter, and opens the new recipe's sheet.
+func (s *Server) createRecipe(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	var form struct {
+		Filter string `json:"filter"`
+	}
+	_ = datastar.ReadSignals(r, &form)
+	name := strings.TrimSpace(form.Filter)
+	if name == "" {
+		name = "New recipe"
+	}
+	rec, err := s.st.Q.CreateRecipe(ctx, db.CreateRecipeParams{Name: name, Minutes: 30, Tag: "new"})
+	if err != nil {
+		http.Error(w, "create failed", http.StatusInternalServerError)
+		return
+	}
+	sse := datastar.NewSSE(w, r)
+	if rows, err := s.st.Q.ListRecipes(ctx); err == nil {
+		if html, err := renderString(ctx, view.Library(recipeViews(rows))); err == nil {
+			_ = sse.PatchElements(html)
+		}
+	}
+	_ = sse.MarshalAndPatchSignals(map[string]any{"filter": ""})
+	if html, err := renderString(ctx, view.Detail(recipeViewFromRecipe(rec), nil)); err == nil {
+		_ = sse.PatchElements(html)
+	}
 }
 
 func (s *Server) index(w http.ResponseWriter, r *http.Request) {
@@ -170,6 +302,7 @@ func recipeView(r db.ListRecipesRow) view.Recipe {
 		PhotoPath:   r.PhotoPath,
 		SourceURL:   r.SourceUrl,
 		StagedCount: int(r.StagedCount),
+		HasDetail:   r.HasDetail != 0,
 		Searchable:  strings.ToLower(r.Name + " " + r.Tag),
 	}
 }
@@ -178,6 +311,28 @@ func recipeViews(rows []db.ListRecipesRow) []view.Recipe {
 	out := make([]view.Recipe, len(rows))
 	for i, r := range rows {
 		out[i] = recipeView(r)
+	}
+	return out
+}
+
+func recipeViewFromRecipe(r db.Recipe) view.Recipe {
+	return view.Recipe{
+		ID:        int(r.ID),
+		Name:      r.Name,
+		Minutes:   int(r.Minutes),
+		Tag:       r.Tag,
+		PhotoPath: r.PhotoPath,
+		SourceURL: r.SourceUrl,
+		Method:    r.Method,
+	}
+}
+
+func splitLines(s string) []string {
+	var out []string
+	for _, ln := range strings.Split(s, "\n") {
+		if ln = strings.TrimSpace(ln); ln != "" {
+			out = append(out, ln)
+		}
 	}
 	return out
 }
@@ -205,6 +360,7 @@ func stagedViews(rows []db.ListStagedRow) []view.StagedMeal {
 				Name:      sm.Name,
 				Minutes:   int(sm.Minutes),
 				PhotoPath: sm.PhotoPath,
+				HasDetail: sm.HasDetail != 0,
 			},
 			Day: day,
 		}

@@ -9,6 +9,7 @@ templ Page(recipes []Recipe, staged []StagedMeal, week []Day) {
 		@Staging(staged, week)
 		@Filter()
 		@Library(recipes)
+		<div id="sheet"></div>
 	}
 }
 
@@ -62,7 +63,7 @@ templ StagedRow(s StagedMeal, week []Day) {
 				}
 				<span class="row-name">{ s.Recipe.Name }</span>
 				@DayChip(FindDay(week, s.Day), s.ID)
-				<button class="icon-btn" aria-label="open recipe" data-on:click="evt.stopPropagation()">@templ.Raw(IconSVG("book", 16))</button>
+				<button class={ "icon-btn", templ.KV("has-detail", s.Recipe.HasDetail) } aria-label="open recipe" data-on:click={ fmt.Sprintf("evt.stopPropagation(); @get('/recipe/%d')", s.Recipe.ID) }>@templ.Raw(BookIcon(s.Recipe.HasDetail, 16))</button>
 				<button class="icon-btn" aria-label="remove" data-on:click={ fmt.Sprintf("evt.stopPropagation(); @delete('/staged/%d')", s.ID) }>@templ.Raw(IconSVG("x", 16))</button>
 			</div>
 		</div>
@@ -107,7 +108,11 @@ templ Filter() {
 }
 
 templ Library(recipes []Recipe) {
-	<section class="library">
+	<section class="library" id="library">
+		<button class="add-recipe" data-show="$filter != ''" data-on:click="@post('/recipe')">
+			@templ.Raw(IconSVG("plus", 17))
+			<span>Add “<span data-text="$filter"></span>” as a new recipe</span>
+		</button>
 		for _, r := range recipes {
 			@RecipeRow(r)
 		}
@@ -129,7 +134,7 @@ templ RecipeRow(r Recipe) {
 				<span class="badge">×{ fmt.Sprint(r.StagedCount) }</span>
 			}
 			<span class="minutes">{ fmt.Sprint(r.Minutes) }m</span>
-			<button class="book-btn" aria-label="open recipe" data-on:click="evt.stopPropagation()">@templ.Raw(IconSVG("book", 15))</button>
+			<button class={ "book-btn", templ.KV("has-detail", r.HasDetail) } aria-label="open recipe" data-on:click={ fmt.Sprintf("evt.stopPropagation(); @get('/recipe/%d')", r.ID) }>@templ.Raw(BookIcon(r.HasDetail, 15))</button>
 		</div>
 	</div>
 }
@@ -140,4 +145,60 @@ templ Bullet(filled bool) {
 	} else {
 		<span class="bullet"></span>
 	}
+}
+
+// Detail is the slide-up recipe sheet. It is patched into the #sheet container.
+// Editable fields bind to Datastar signals seeded by DetailSignals; Save posts
+// them, back/stage close the sheet client-side.
+templ Detail(r Recipe, ingredients []string) {
+	<div id="sheet">
+		<div class="sheet" data-signals={ DetailSignals(r, ingredients) }>
+			<div class="sheet-bar">
+				<button class="sheet-back" data-on:click="document.getElementById('sheet').replaceChildren()">
+					@templ.Raw(IconSVG("chevron-left", 20))
+					<span>Recipes</span>
+				</button>
+				<div class="sheet-actions">
+					<button class="sheet-save" data-on:click={ fmt.Sprintf("@post('/recipe/%d')", r.ID) }>Save</button>
+					<button class="sheet-stage" data-on:click={ fmt.Sprintf("@post('/stage/%d'); document.getElementById('sheet').replaceChildren()", r.ID) }>
+						<span>STAGE</span>
+						@templ.Raw(IconSVG("arrow", 14))
+					</button>
+				</div>
+			</div>
+			<div class="sheet-scroll">
+				if r.PhotoPath != "" {
+					<div class="hero"><img src={ r.PhotoPath } alt=""/></div>
+				} else {
+					<div class="hero-empty">
+						@templ.Raw(IconSVG("image", 26))
+						<span>Add a photo</span>
+					</div>
+				}
+				<div class="sheet-body">
+					<input class="detail-title" data-bind="rname" aria-label="recipe name"/>
+					<div class="detail-meta">
+						<input class="detail-min" type="number" inputmode="numeric" data-bind="rmin" aria-label="minutes"/>
+						<span class="detail-min-unit">m</span>
+						<span class="meta-dot"></span>
+						<input class="detail-tag" data-bind="rtag" placeholder="tag" aria-label="tag"/>
+					</div>
+					<div class="detail-source">
+						<a class="source-open" data-show="$rsource != ''" data-attr:href="$rsource" target="_blank" rel="noreferrer">
+							@templ.Raw(IconSVG("external", 16))
+							<span>Open instructions</span>
+						</a>
+						<div class="source-field">
+							@templ.Raw(IconSVG("link", 16))
+							<input data-bind="rsource" placeholder="Paste recipe website link…" aria-label="source url"/>
+						</div>
+					</div>
+					<div class="section-label">INGREDIENTS</div>
+					<textarea class="detail-ings" data-bind="ringredients" placeholder="One ingredient per line…"></textarea>
+					<div class="section-label">METHOD</div>
+					<textarea class="detail-method" data-bind="rmethod" placeholder="Free-form notes — one step per line, or paste from anywhere…"></textarea>
+				</div>
+			</div>
+		</div>
+	</div>
 }

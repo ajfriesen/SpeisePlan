@@ -70,7 +70,9 @@ const listRecipes = `-- name: ListRecipes :many
 SELECT r.id, r.name, r.minutes, r.tag, r.photo_path, r.source_url, r.method, r.created_at, r.updated_at,
   (SELECT COUNT(*) FROM staged_meals sm
      WHERE sm.recipe_id = r.id
-       AND (sm.day IS NULL OR sm.day >= date('now','localtime'))) AS staged_count
+       AND (sm.day IS NULL OR sm.day >= date('now','localtime'))) AS staged_count,
+  CAST(r.source_url <> '' OR r.method <> '' OR r.photo_path <> ''
+     OR EXISTS (SELECT 1 FROM ingredients i WHERE i.recipe_id = r.id) AS INTEGER) AS has_detail
 FROM recipes r
 ORDER BY r.name COLLATE NOCASE
 `
@@ -86,6 +88,7 @@ type ListRecipesRow struct {
 	CreatedAt   string `json:"created_at"`
 	UpdatedAt   string `json:"updated_at"`
 	StagedCount int64  `json:"staged_count"`
+	HasDetail   int64  `json:"has_detail"`
 }
 
 func (q *Queries) ListRecipes(ctx context.Context) ([]ListRecipesRow, error) {
@@ -108,6 +111,7 @@ func (q *Queries) ListRecipes(ctx context.Context) ([]ListRecipesRow, error) {
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.StagedCount,
+			&i.HasDetail,
 		); err != nil {
 			return nil, err
 		}

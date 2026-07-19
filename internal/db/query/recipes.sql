@@ -2,7 +2,9 @@
 SELECT r.*,
   (SELECT COUNT(*) FROM staged_meals sm
      WHERE sm.recipe_id = r.id
-       AND (sm.day IS NULL OR sm.day >= date('now','localtime'))) AS staged_count
+       AND (sm.day IS NULL OR sm.day >= date('now','localtime'))) AS staged_count,
+  CAST(r.source_url <> '' OR r.method <> '' OR r.photo_path <> ''
+     OR EXISTS (SELECT 1 FROM ingredients i WHERE i.recipe_id = r.id) AS INTEGER) AS has_detail
 FROM recipes r
 ORDER BY r.name COLLATE NOCASE;
 

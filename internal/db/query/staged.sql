@@ -1,5 +1,7 @@
 -- name: ListStaged :many
-SELECT sm.*, r.name, r.minutes, r.photo_path
+SELECT sm.*, r.name, r.minutes, r.photo_path,
+  CAST(r.source_url <> '' OR r.method <> '' OR r.photo_path <> ''
+     OR EXISTS (SELECT 1 FROM ingredients i WHERE i.recipe_id = r.id) AS INTEGER) AS has_detail
 FROM staged_meals sm
 JOIN recipes r ON r.id = sm.recipe_id
 WHERE sm.day IS NULL

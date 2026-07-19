@@ -24,7 +24,9 @@ func (q *Queries) AssignDay(ctx context.Context, arg AssignDayParams) error {
 }
 
 const listStaged = `-- name: ListStaged :many
-SELECT sm.id, sm.recipe_id, sm.day, sm.position, sm.created_at, r.name, r.minutes, r.photo_path
+SELECT sm.id, sm.recipe_id, sm.day, sm.position, sm.created_at, r.name, r.minutes, r.photo_path,
+  CAST(r.source_url <> '' OR r.method <> '' OR r.photo_path <> ''
+     OR EXISTS (SELECT 1 FROM ingredients i WHERE i.recipe_id = r.id) AS INTEGER) AS has_detail
 FROM staged_meals sm
 JOIN recipes r ON r.id = sm.recipe_id
 WHERE sm.day IS NULL
@@ -41,6 +43,7 @@ type ListStagedRow struct {
 	Name      string  `json:"name"`
 	Minutes   int64   `json:"minutes"`
 	PhotoPath string  `json:"photo_path"`
+	HasDetail int64   `json:"has_detail"`
 }
 
 func (q *Queries) ListStaged(ctx context.Context) ([]ListStagedRow, error) {
@@ -61,6 +64,7 @@ func (q *Queries) ListStaged(ctx context.Context) ([]ListStagedRow, error) {
 			&i.Name,
 			&i.Minutes,
 			&i.PhotoPath,
+			&i.HasDetail,
 		); err != nil {
 			return nil, err
 		}
