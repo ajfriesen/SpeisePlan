@@ -12,8 +12,8 @@ INSERT INTO staged_meals (recipe_id) VALUES (?) RETURNING *;
 -- name: AssignDay :exec
 UPDATE staged_meals SET day=? WHERE id=?;
 
--- name: RemoveStaged :exec
-DELETE FROM staged_meals WHERE id=?;
+-- name: RemoveStaged :one
+DELETE FROM staged_meals WHERE id=? RETURNING recipe_id;
 
 -- name: PrunePastStaged :exec
 DELETE FROM staged_meals WHERE day IS NOT NULL AND day < date('now','localtime');

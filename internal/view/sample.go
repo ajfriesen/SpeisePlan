@@ -54,6 +54,13 @@ func Week() []Day {
 	return days
 }
 
+// pickToggle builds the Datastar expression that toggles the day picker for a
+// staged meal: a single global signal `openPicker` holds the id of the currently
+// open picker (0 = none).
+func pickToggle(id int) string {
+	return fmt.Sprintf("$openPicker = ($openPicker == %d ? 0 : %d)", id, id)
+}
+
 // FilterShow builds the Datastar data-show expression for a library row: the row
 // is visible when the filter is empty or the (lowercase) searchable text contains
 // the (lowercased) filter input. searchable must already be lowercased. The

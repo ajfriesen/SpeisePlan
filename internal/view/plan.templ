@@ -13,7 +13,7 @@ templ Page(recipes []Recipe, staged []StagedMeal, week []Day) {
 }
 
 templ Header(week []Day) {
-	<header class="header">
+	<header class="header" data-signals:openPicker="0">
 		<div class="header-row">
 			<div class="brand">
 				<span class="wordmark">mise</span>
@@ -53,31 +53,48 @@ templ Staging(staged []StagedMeal, week []Day) {
 }
 
 templ StagedRow(s StagedMeal, week []Day) {
-	<div class="row staged-row">
-		<div class="row-inner">
-			@Bullet(true)
-			if s.Recipe.Grad != "" || s.Recipe.PhotoPath != "" {
-				@templ.Raw(ThumbHTML(s.Recipe, 26))
-			}
-			<span class="row-name">{ s.Recipe.Name }</span>
-			@DayChip(FindDay(week, s.Day))
-			<button class="icon-btn" aria-label="open recipe">@templ.Raw(IconSVG("book", 16))</button>
-			<button class="icon-btn" aria-label="remove">@templ.Raw(IconSVG("x", 16))</button>
+	<div class="staged-item">
+		<div class="row staged-row">
+			<div class="row-inner">
+				@Bullet(true)
+				if s.Recipe.PhotoPath != "" {
+					@templ.Raw(ThumbHTML(s.Recipe, 26))
+				}
+				<span class="row-name">{ s.Recipe.Name }</span>
+				@DayChip(FindDay(week, s.Day), s.ID)
+				<button class="icon-btn" aria-label="open recipe">@templ.Raw(IconSVG("book", 16))</button>
+				<button class="icon-btn" aria-label="remove" data-on:click={ fmt.Sprintf("@delete('/staged/%d')", s.ID) }>@templ.Raw(IconSVG("x", 16))</button>
+			</div>
 		</div>
+		@DayPicker(s.ID, week, s.Day)
 	</div>
 }
 
-templ DayChip(d *Day) {
+templ DayChip(d *Day, id int) {
 	if d != nil {
-		<button class="chip chip-set">
+		<button class="chip chip-set" data-on:click={ pickToggle(id) }>
 			{ d.DOW } { fmt.Sprint(d.Date) }
 			if d.IsToday {
 				<span class="today-dot"></span>
 			}
 		</button>
 	} else {
-		<button class="chip">SET DAY</button>
+		<button class="chip" data-on:click={ pickToggle(id) }>SET DAY</button>
 	}
+}
+
+templ DayPicker(id int, week []Day, currentDay string) {
+	<div class="day-picker" data-show={ fmt.Sprintf("$openPicker == %d", id) }>
+		for _, w := range week {
+			<button
+				class={ "day-cell", templ.KV("day-cell-sel", w.Key == currentDay) }
+				data-on:click={ fmt.Sprintf("@post('/staged/%d/day/%s')", id, w.Key) }
+			>
+				<div>{ w.DOW }</div>
+				<div class="day-cell-date">{ fmt.Sprint(w.Date) }</div>
+			</button>
+		}
+	</div>
 }
 
 templ Filter() {
@@ -98,10 +115,10 @@ templ Library(recipes []Recipe) {
 }
 
 templ RecipeRow(r Recipe) {
-	<div class="row library-row" data-show={ FilterShow(r.Searchable) }>
-		<div class="row-inner">
+	<div class="row library-row" id={ fmt.Sprintf("recipe-%d", r.ID) } data-show={ FilterShow(r.Searchable) }>
+		<div class="row-inner" data-on:click={ fmt.Sprintf("@post('/stage/%d')", r.ID) }>
 			@Bullet(r.StagedCount > 0)
-			if r.Grad != "" || r.PhotoPath != "" {
+			if r.PhotoPath != "" {
 				@templ.Raw(ThumbHTML(r, 28))
 			}
 			<span class="row-name">{ r.Name }</span>
@@ -112,7 +129,7 @@ templ RecipeRow(r Recipe) {
 				<span class="badge">×{ fmt.Sprint(r.StagedCount) }</span>
 			}
 			<span class="minutes">{ fmt.Sprint(r.Minutes) }m</span>
-			<button class="book-btn" aria-label="open recipe">@templ.Raw(IconSVG("book", 15))</button>
+			<button class="book-btn" aria-label="open recipe" data-on:click="evt.stopPropagation()">@templ.Raw(IconSVG("book", 15))</button>
 		</div>
 	</div>
 }

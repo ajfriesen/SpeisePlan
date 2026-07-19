@@ -84,13 +84,15 @@ func (q *Queries) PrunePastStaged(ctx context.Context) error {
 	return err
 }
 
-const removeStaged = `-- name: RemoveStaged :exec
-DELETE FROM staged_meals WHERE id=?
+const removeStaged = `-- name: RemoveStaged :one
+DELETE FROM staged_meals WHERE id=? RETURNING recipe_id
 `
 
-func (q *Queries) RemoveStaged(ctx context.Context, id int64) error {
-	_, err := q.db.ExecContext(ctx, removeStaged, id)
-	return err
+func (q *Queries) RemoveStaged(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, removeStaged, id)
+	var recipe_id int64
+	err := row.Scan(&recipe_id)
+	return recipe_id, err
 }
 
 const stageMeal = `-- name: StageMeal :one
