@@ -126,6 +126,20 @@ func (q *Queries) ListRecipes(ctx context.Context) ([]ListRecipesRow, error) {
 	return items, nil
 }
 
+const setPhoto = `-- name: SetPhoto :exec
+UPDATE recipes SET photo_path=?, updated_at=datetime('now') WHERE id=?
+`
+
+type SetPhotoParams struct {
+	PhotoPath string `json:"photo_path"`
+	ID        int64  `json:"id"`
+}
+
+func (q *Queries) SetPhoto(ctx context.Context, arg SetPhotoParams) error {
+	_, err := q.db.ExecContext(ctx, setPhoto, arg.PhotoPath, arg.ID)
+	return err
+}
+
 const updateRecipe = `-- name: UpdateRecipe :exec
 UPDATE recipes
 SET name=?, minutes=?, tag=?, source_url=?, method=?, photo_path=?, updated_at=datetime('now')

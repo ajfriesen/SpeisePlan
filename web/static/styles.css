@@ -185,13 +185,36 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
   font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: .06em;
 }
 .sheet-scroll { overflow-y: auto; flex: 1; }
-.hero { height: 190px; overflow: hidden; background: var(--panel); }
+.hero { position: relative; height: 190px; overflow: hidden; background: var(--panel); }
 .hero img { width: 100%; height: 100%; object-fit: cover; }
+.hero-replace {
+  position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 5px;
+  background: rgba(28, 27, 23, .72); color: var(--paper); border: none; border-radius: 7px;
+  padding: 6px 10px; font-family: var(--mono); font-size: 11px; cursor: pointer;
+}
 .hero-empty {
-  height: 150px; border: 1.5px dashed var(--hair); background: var(--panel);
+  width: 100%; height: 150px; border: 1.5px dashed var(--hair); background: var(--panel); cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   color: var(--faint); font-family: var(--sans); font-size: 14px;
 }
+.photo-controls {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.photo-url { display: flex; gap: 8px; }
+.photo-url input {
+  flex: 1; border: 1px solid var(--hair); border-radius: 8px; padding: 8px 10px;
+  font-family: var(--sans); font-size: 14px; background: var(--paper); color: var(--ink);
+}
+.photo-url button {
+  border: none; background: var(--ink); color: var(--paper); border-radius: 8px; padding: 0 14px;
+  font-family: var(--mono); font-size: 12px; cursor: pointer;
+}
+.photo-upload label {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  color: var(--soft); font-family: var(--sans); font-size: 14px;
+}
+.photo-upload input[type="file"] { display: none; }
 .sheet-body { padding: 16px 20px 40px; }
 .detail-title {
   border: none; background: none; font-family: var(--sans); font-size: 24px; font-weight: 700;

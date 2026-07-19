@@ -35,6 +35,8 @@ func DetailSignals(r Recipe, ingredients []string) string {
 		"rsource":      r.SourceURL,
 		"rmethod":      r.Method,
 		"ringredients": strings.Join(ingredients, "\n"),
+		"rphoto":       "",    // URL paste field starts empty
+		"photoEdit":    false, // whether the photo controls are shown
 	})
 	return string(b)
 }

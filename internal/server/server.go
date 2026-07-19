@@ -2,11 +2,16 @@ package server
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/starfederation/datastar-go/datastar"
@@ -49,7 +54,85 @@ func (s *Server) routes() {
 	// Recipe detail sheet.
 	s.mux.HandleFunc("GET /recipe/{id}", s.openRecipe)
 	s.mux.HandleFunc("POST /recipe/{id}", s.saveRecipe)
+	s.mux.HandleFunc("POST /recipe/{id}/photo", s.setPhoto)
 	s.mux.HandleFunc("POST /recipe", s.createRecipe)
+
+	// Uploaded photos, served from the writable dir on disk.
+	s.mux.Handle("GET /photos/", http.StripPrefix("/photos/", http.FileServer(http.Dir(photoDir))))
+}
+
+const photoDir = "web/photos"
+
+// setPhoto sets a recipe's photo from either a pasted URL (rphoto signal) or an
+// uploaded file (multipart), then patches the hero, library row and staging.
+func (s *Server) setPhoto(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.Error(w, "bad recipe id", http.StatusBadRequest)
+		return
+	}
+
+	var photoPath string
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") {
+		file, hdr, err := r.FormFile("photo")
+		if err != nil {
+			http.Error(w, "no file", http.StatusBadRequest)
+			return
+		}
+		defer file.Close()
+		ext := strings.ToLower(filepath.Ext(hdr.Filename))
+		if ext == "" {
+			ext = ".jpg"
+		}
+		if err := os.MkdirAll(photoDir, 0o755); err != nil {
+			http.Error(w, "save failed", http.StatusInternalServerError)
+			return
+		}
+		name := fmt.Sprintf("%d%s", id, ext)
+		out, err := os.Create(filepath.Join(photoDir, name))
+		if err != nil {
+			http.Error(w, "save failed", http.StatusInternalServerError)
+			return
+		}
+		if _, err := io.Copy(out, file); err != nil {
+			out.Close()
+			http.Error(w, "save failed", http.StatusInternalServerError)
+			return
+		}
+		out.Close()
+		photoPath = fmt.Sprintf("/photos/%s?v=%d", name, time.Now().Unix()) // cache-bust on replace
+	} else {
+		var form struct {
+			Photo string `json:"rphoto"`
+		}
+		_ = datastar.ReadSignals(r, &form)
+		photoPath = strings.TrimSpace(form.Photo)
+	}
+
+	if err := s.st.Q.SetPhoto(ctx, db.SetPhotoParams{PhotoPath: photoPath, ID: id}); err != nil {
+		http.Error(w, "save failed", http.StatusInternalServerError)
+		return
+	}
+
+	rec, err := s.st.Q.GetRecipe(ctx, id)
+	if err != nil {
+		http.Error(w, "recipe not found", http.StatusNotFound)
+		return
+	}
+	sse := datastar.NewSSE(w, r)
+	if html, err := renderString(ctx, view.Hero(recipeViewFromRecipe(rec))); err == nil {
+		_ = sse.PatchElements(html)
+	}
+	_ = sse.MarshalAndPatchSignals(map[string]any{"photoEdit": false, "rphoto": ""})
+	s.patchStaging(ctx, sse)
+	if rows, err := s.st.Q.ListRecipes(ctx); err == nil {
+		if rv, ok := findRecipe(rows, id); ok {
+			if html, err := renderString(ctx, view.RecipeRow(rv)); err == nil {
+				_ = sse.PatchElements(html)
+			}
+		}
+	}
 }
 
 // recipeForm mirrors the detail sheet's Datastar signals.

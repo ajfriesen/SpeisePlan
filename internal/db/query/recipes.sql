@@ -19,5 +19,8 @@ UPDATE recipes
 SET name=?, minutes=?, tag=?, source_url=?, method=?, photo_path=?, updated_at=datetime('now')
 WHERE id=?;
 
+-- name: SetPhoto :exec
+UPDATE recipes SET photo_path=?, updated_at=datetime('now') WHERE id=?;
+
 -- name: DeleteRecipe :exec
 DELETE FROM recipes WHERE id=?;
