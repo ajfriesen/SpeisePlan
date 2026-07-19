@@ -3,21 +3,22 @@ package view
 import (
 	"fmt"
 	"html"
+	"strconv"
 	"time"
 )
 
-// Recipe is the Milestone-1 stand-in for a row from the recipes table. Its shape
-// mirrors the mockup's SEED so the templ component signatures survive unchanged
-// when Milestone 3 swaps in the sqlc-generated types.
+// Recipe is the presentation view of a recipe row. The server maps the
+// sqlc-generated rows into this shape before rendering.
 type Recipe struct {
 	ID          int
 	Name        string
 	Minutes     int
 	Tag         string
-	Grad        string // CSS gradient used as a placeholder thumbnail in the mockup
+	Grad        string // optional CSS gradient placeholder thumbnail (unused once photos land)
 	PhotoPath   string // local path under web/photos OR an external URL
 	SourceURL   string
-	StagedCount int // how many times this recipe is currently staged
+	StagedCount int    // how many times this recipe is currently staged
+	Searchable  string // lowercase "name tag", used by the live filter
 }
 
 // StagedMeal is a recipe placed into the next-7-days plan. Day == "" means unassigned.
@@ -53,46 +54,13 @@ func Week() []Day {
 	return days
 }
 
-// SampleData returns hard-coded recipes and a few staged meals so every visual
-// state (filled/hollow bullet, ×N badge, link glyph, day chip, gradient thumb,
-// count header) is exercised in Milestone 1.
-func SampleData() ([]Recipe, []StagedMeal) {
-	recipes := []Recipe{
-		{ID: 1, Name: "Shakshuka", Minutes: 25, Tag: "veg", Grad: "linear-gradient(140deg,#E8552F,#C0361B 55%,#7A1F12)", SourceURL: "https://cooking.example.com/shakshuka"},
-		{ID: 2, Name: "Miso Ramen", Minutes: 30, Tag: "soup", Grad: "linear-gradient(140deg,#C98A3B,#7A4A1E 70%,#3A2410)", SourceURL: "https://cooking.example.com/miso-ramen"},
-		{ID: 3, Name: "Carbonara", Minutes: 20, Tag: "fast", Grad: "linear-gradient(140deg,#EFE6CE,#CDBB94 60%,#8A7A52)"},
-		{ID: 4, Name: "Chicken Katsu Curry", Minutes: 45, Tag: "prep"},
-		{ID: 5, Name: "Beef Chili", Minutes: 60, Tag: "one-pot"},
-		{ID: 6, Name: "Margherita Pizza", Minutes: 40, Tag: "bake"},
-		{ID: 7, Name: "Pad Thai", Minutes: 25, Tag: "wok"},
-		{ID: 8, Name: "Roast Chicken", Minutes: 90, Tag: "sunday"},
-		{ID: 9, Name: "Lentil Dahl", Minutes: 35, Tag: "veg"},
-		{ID: 10, Name: "Fish Tacos", Minutes: 30, Tag: "fast"},
-		{ID: 11, Name: "Greek Salad", Minutes: 15, Tag: "veg"},
-		{ID: 12, Name: "Bibimbap", Minutes: 40, Tag: "bowl"},
-		{ID: 13, Name: "Butter Chicken", Minutes: 50, Tag: "prep"},
-		{ID: 14, Name: "Pesto Gnocchi", Minutes: 18, Tag: "fast"},
-		{ID: 15, Name: "Shepherd's Pie", Minutes: 70, Tag: "bake"},
-		{ID: 16, Name: "Tom Yum Soup", Minutes: 35, Tag: "soup"},
-	}
-
-	week := Week()
-	byID := map[int]*Recipe{}
-	for i := range recipes {
-		byID[recipes[i].ID] = &recipes[i]
-	}
-
-	staged := []StagedMeal{
-		{ID: 1, Recipe: recipes[0], Day: week[0].Key}, // Shakshuka, assigned to today
-		{ID: 2, Recipe: recipes[2], Day: ""},          // Carbonara, unassigned
-		{ID: 3, Recipe: recipes[6], Day: ""},          // Pad Thai, unassigned
-	}
-	for _, s := range staged {
-		if r, ok := byID[s.Recipe.ID]; ok {
-			r.StagedCount++
-		}
-	}
-	return recipes, staged
+// FilterShow builds the Datastar data-show expression for a library row: the row
+// is visible when the filter is empty or the (lowercase) searchable text contains
+// the (lowercased) filter input. searchable must already be lowercased. The
+// searchable text is embedded as a quoted JS string literal so apostrophes (e.g.
+// "Shepherd's Pie") don't break the expression.
+func FilterShow(searchable string) string {
+	return "$filter == '' || " + strconv.Quote(searchable) + ".includes($filter.toLowerCase())"
 }
 
 // --- small helpers used by the templ views ---

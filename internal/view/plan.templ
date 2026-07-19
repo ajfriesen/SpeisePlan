@@ -81,10 +81,10 @@ templ DayChip(d *Day) {
 }
 
 templ Filter() {
-	<div class="filter">
+	<div class="filter" data-signals:filter="''">
 		<div class="filter-box">
 			@templ.Raw(IconSVG("search", 16))
-			<input class="filter-input" placeholder="Filter recipes…"/>
+			<input class="filter-input" data-bind="filter" placeholder="Filter recipes…"/>
 		</div>
 	</div>
 }
@@ -98,7 +98,7 @@ templ Library(recipes []Recipe) {
 }
 
 templ RecipeRow(r Recipe) {
-	<div class="row library-row">
+	<div class="row library-row" data-show={ FilterShow(r.Searchable) }>
 		<div class="row-inner">
 			@Bullet(r.StagedCount > 0)
 			if r.Grad != "" || r.PhotoPath != "" {
