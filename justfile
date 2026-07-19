@@ -1,9 +1,14 @@
 _default:
     @just --list
 
-# Generate Go code from .templ files
+# Generate Go code from .templ files and sqlc queries
 generate:
     templ generate ./...
+    sqlc generate
+
+# Wipe and reseed the dev database with sample recipes
+seed:
+    go run ./cmd/seed
 
 # Tidy go.mod / go.sum
 tidy: generate
