@@ -57,8 +57,43 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /recipe/{id}/photo", s.setPhoto)
 	s.mux.HandleFunc("POST /recipe", s.createRecipe)
 
+	// View fragments (plan/week toggle).
+	s.mux.HandleFunc("GET /fragments/plan", s.fragPlan)
+	s.mux.HandleFunc("GET /fragments/week", s.fragWeek)
+
 	// Uploaded photos, served from the writable dir on disk.
 	s.mux.Handle("GET /photos/", http.StripPrefix("/photos/", http.FileServer(http.Dir(photoDir))))
+}
+
+// fragPlan swaps #main back to the plan view (fresh from the DB).
+func (s *Server) fragPlan(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	_ = s.st.Q.PrunePastStaged(ctx)
+	recipeRows, err := s.st.Q.ListRecipes(ctx)
+	if err != nil {
+		http.Error(w, "failed", http.StatusInternalServerError)
+		return
+	}
+	stagedRows, _ := s.st.Q.ListStaged(ctx)
+	sse := datastar.NewSSE(w, r)
+	if html, err := renderString(ctx, view.MainPlan(recipeViews(recipeRows), stagedViews(stagedRows), view.Week())); err == nil {
+		_ = sse.PatchElements(html)
+	}
+}
+
+// fragWeek swaps #main to the week view (meals grouped by day).
+func (s *Server) fragWeek(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	_ = s.st.Q.PrunePastStaged(ctx)
+	stagedRows, err := s.st.Q.ListStaged(ctx)
+	if err != nil {
+		http.Error(w, "failed", http.StatusInternalServerError)
+		return
+	}
+	sse := datastar.NewSSE(w, r)
+	if html, err := renderString(ctx, view.MainWeek(stagedViews(stagedRows), view.Week())); err == nil {
+		_ = sse.PatchElements(html)
+	}
 }
 
 const photoDir = "web/photos"

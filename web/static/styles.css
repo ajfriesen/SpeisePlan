@@ -102,8 +102,13 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
   padding: 6px 8px; border-radius: 6px; min-width: 46px; line-height: 1.3; text-align: center;
   border: 1px solid var(--hair); background: var(--paper); color: var(--ink);
 }
+/* a day that already holds meals (ordered before -sel so the selected day wins) */
+.day-cell-busy { border-color: var(--green); background: var(--green-tint); color: var(--green-deep); }
 .day-cell-sel { border-color: var(--green); background: var(--green); color: var(--paper); }
 .day-cell-date { font-size: 13px; }
+.day-cell-dots { display: flex; gap: 2px; justify-content: center; align-items: center; height: 6px; margin-top: 2px; }
+.day-cell-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--green); }
+.day-cell-sel .day-cell-dot { background: var(--paper); }
 
 /* --- bullet motif --- */
 .bullet {
@@ -157,6 +162,23 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
   color: var(--green); font-family: var(--sans); font-size: 15px;
   border-bottom: 1px solid var(--line);
 }
+
+/* --- week view --- */
+.week { padding-bottom: 40px; }
+.week-day { border-bottom: 1px solid var(--line); }
+.week-day-head { display: flex; align-items: center; gap: 10px; padding: 12px 20px 6px; }
+.week-dow { font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: .08em; color: var(--ink); }
+.week-dow.today { color: var(--green-deep); }
+.today-badge {
+  font-family: var(--mono); font-size: 9px; color: var(--paper); background: var(--gold);
+  padding: 1px 6px; border-radius: 4px; letter-spacing: .1em;
+}
+.week-count { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--faint); }
+.week-meals { padding: 0 20px 12px; }
+.week-empty { color: var(--faint); font-size: 14px; padding: 4px 0 6px; }
+.week-meal { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.week-meal-name { flex: 1; font-size: 15px; font-weight: 500; }
+.week-nudge { padding: 14px 20px; color: var(--gold); font-family: var(--mono); font-size: 12px; }
 
 /* --- detail sheet --- */
 .sheet {

@@ -105,6 +105,25 @@ func plural(n int) string {
 	return "s"
 }
 
+// mealsForDay returns the staged meals assigned to a given day key.
+func mealsForDay(staged []StagedMeal, key string) []StagedMeal {
+	var out []StagedMeal
+	for _, s := range staged {
+		if s.Day == key {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// dayCount is the right-aligned count in a week-day header ("—" when empty).
+func dayCount(n int) string {
+	if n == 0 {
+		return "—"
+	}
+	return strconv.Itoa(n)
+}
+
 func unassignedCount(staged []StagedMeal) int {
 	c := 0
 	for _, s := range staged {

@@ -6,15 +6,68 @@ import "fmt"
 templ Page(recipes []Recipe, staged []StagedMeal, week []Day) {
 	@Layout() {
 		@Header(week)
-		@Staging(staged, week)
-		@Filter()
-		@Library(recipes)
+		@MainPlan(recipes, staged, week)
 		<div id="sheet"></div>
 	}
 }
 
+// MainPlan is the plan view body (staging + filter + library), swapped into #main.
+templ MainPlan(recipes []Recipe, staged []StagedMeal, week []Day) {
+	<div id="main">
+		@Staging(staged, week)
+		@Filter()
+		@Library(recipes)
+	</div>
+}
+
+// MainWeek is the week view body, swapped into #main.
+templ MainWeek(staged []StagedMeal, week []Day) {
+	<div id="main">
+		@WeekView(staged, week)
+	</div>
+}
+
+// WeekView groups staged meals by day across the 7-day window.
+templ WeekView(staged []StagedMeal, week []Day) {
+	<section class="week">
+		for _, w := range week {
+			{{ meals := mealsForDay(staged, w.Key) }}
+			<div class="week-day">
+				<div class="week-day-head">
+					<span class={ "week-dow", templ.KV("today", w.IsToday) }>{ w.DOW } { fmt.Sprint(w.Date) }</span>
+					if w.IsToday {
+						<span class="today-badge">TODAY</span>
+					}
+					<span class="week-count">{ dayCount(len(meals)) }</span>
+				</div>
+				<div class="week-meals">
+					if len(meals) == 0 {
+						<div class="week-empty">No meals planned</div>
+					} else {
+						for _, m := range meals {
+							<div class="week-meal">
+								if m.Recipe.PhotoPath != "" {
+									@templ.Raw(ThumbHTML(m.Recipe, 24))
+								} else {
+									@Bullet(true)
+								}
+								<span class="week-meal-name">{ m.Recipe.Name }</span>
+								<span class="minutes">{ fmt.Sprint(m.Recipe.Minutes) }m</span>
+								<button class={ "icon-btn", templ.KV("has-detail", m.Recipe.HasDetail) } aria-label="open recipe" data-on:click={ fmt.Sprintf("@get('/recipe/%d')", m.Recipe.ID) }>@templ.Raw(BookIcon(m.Recipe.HasDetail, 15))</button>
+							</div>
+						}
+					}
+				</div>
+			</div>
+		}
+		if unassignedCount(staged) > 0 {
+			<div class="week-nudge">{ fmt.Sprintf("%d staged meal%s still need a day.", unassignedCount(staged), plural(unassignedCount(staged))) }</div>
+		}
+	</section>
+}
+
 templ Header(week []Day) {
-	<header class="header" data-signals:openPicker="0">
+	<header class="header" data-signals:openPicker="0" data-signals:wk="0">
 		<div class="header-row">
 			<div class="brand">
 				<span class="wordmark">mise</span>
@@ -23,8 +76,8 @@ templ Header(week []Day) {
 				</span>
 			</div>
 			<div class="toggle">
-				<button class="toggle-btn active" aria-label="plan">@templ.Raw(IconSVG("list", 15))</button>
-				<button class="toggle-btn" aria-label="week">@templ.Raw(IconSVG("calendar", 15))</button>
+				<button class="toggle-btn" data-class="{active: $wk == 0}" data-on:click="$wk = 0; @get('/fragments/plan')" aria-label="plan">@templ.Raw(IconSVG("list", 15))</button>
+				<button class="toggle-btn" data-class="{active: $wk == 1}" data-on:click="$wk = 1; @get('/fragments/week')" aria-label="week">@templ.Raw(IconSVG("calendar", 15))</button>
 			</div>
 		</div>
 	</header>
@@ -46,14 +99,14 @@ templ Staging(staged []StagedMeal, week []Day) {
 				<div class="empty">Swipe a recipe right to plan it for the week.</div>
 			} else {
 				for _, s := range staged {
-					@StagedRow(s, week)
+					@StagedRow(s, week, staged)
 				}
 			}
 		</div>
 	</section>
 }
 
-templ StagedRow(s StagedMeal, week []Day) {
+templ StagedRow(s StagedMeal, week []Day, staged []StagedMeal) {
 	<div class="staged-item">
 		<div class="row staged-row">
 			<div class="row-inner" data-on:click={ pickToggle(s.ID) }>
@@ -67,7 +120,7 @@ templ StagedRow(s StagedMeal, week []Day) {
 				<button class="icon-btn" aria-label="remove" data-on:click={ fmt.Sprintf("evt.stopPropagation(); @delete('/staged/%d')", s.ID) }>@templ.Raw(IconSVG("x", 16))</button>
 			</div>
 		</div>
-		@DayPicker(s.ID, week, s.Day)
+		@DayPicker(s.ID, week, s.Day, staged)
 	</div>
 }
 
@@ -84,15 +137,25 @@ templ DayChip(d *Day, id int) {
 	}
 }
 
-templ DayPicker(id int, week []Day, currentDay string) {
+templ DayPicker(id int, week []Day, currentDay string, staged []StagedMeal) {
 	<div class="day-picker" data-show={ fmt.Sprintf("$openPicker == %d", id) }>
 		for _, w := range week {
+			{{ n := len(mealsForDay(staged, w.Key)) }}
 			<button
-				class={ "day-cell", templ.KV("day-cell-sel", w.Key == currentDay) }
+				class={ "day-cell", templ.KV("day-cell-sel", w.Key == currentDay), templ.KV("day-cell-busy", n > 0) }
 				data-on:click={ fmt.Sprintf("@post('/staged/%d/day/%s')", id, w.Key) }
 			>
 				<div>{ w.DOW }</div>
 				<div class="day-cell-date">{ fmt.Sprint(w.Date) }</div>
+				if n > 0 {
+					<div class="day-cell-dots">
+						for i := 0; i < n && i < 3; i++ {
+							<span class="day-cell-dot"></span>
+						}
+					</div>
+				} else {
+					<div class="day-cell-dots"></div>
+				}
 			</button>
 		}
 	</div>
