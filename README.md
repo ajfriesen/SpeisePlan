@@ -67,7 +67,29 @@ Copy `speiseplan` to an always-on machine (home server / mini PC) and run it:
 SPEISEPLAN_DATA=/var/lib/speiseplan SPEISEPLAN_PASSWORD=ourhousehold ./speiseplan
 ```
 
-It responds to `SIGINT`/`SIGTERM` with a graceful shutdown.
+It responds to `SIGINT`/`SIGTERM` with a graceful shutdown. `speiseplan version`
+prints the build.
+
+### Self-update (bare-binary deploys)
+
+A **versioned** build auto-updates on startup from your Forgejo/Gitea releases and
+re-execs the new binary. Bake the version + release location in at build time:
+
+```sh
+go build -ldflags "\
+  -X main.version=v1.3.0 \
+  -X main.defaultUpdateRepo=you/speiseplan \
+  -X main.defaultUpdateHost=https://forgejo.example.com" \
+  -o speiseplan ./cmd/speiseplan
+```
+
+At runtime, `SPEISEPLAN_UPDATE_REPO` / `SPEISEPLAN_UPDATE_HOST` (and
+`SPEISEPLAN_UPDATE_TOKEN` for private repos) override those; `SPEISEPLAN_UPDATE=off`
+disables it. Release assets must be named so [go-selfupdate](https://github.com/creativeprojects/go-selfupdate)
+matches your OS/arch (e.g. `speiseplan_v1.3.0_linux_amd64.tar.gz`). Updating is
+best-effort — a failed check just logs and keeps the current version running. The
+Docker image is a `dev` build and does **not** self-update (update it via image
+pulls).
 
 ### Docker
 

@@ -3,20 +3,43 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
+
+	selfupdate "github.com/creativeprojects/go-selfupdate"
 
 	"speiseplan/internal/server"
 	"speiseplan/internal/store"
 )
 
+// Build-time values. Set on release:
+//   -ldflags "-X main.version=v1.2.3
+//             -X main.defaultUpdateRepo=owner/repo
+//             -X main.defaultUpdateHost=https://forgejo.example.com"
+var (
+	version           = "dev"
+	defaultUpdateRepo = ""
+	defaultUpdateHost = ""
+)
+
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "version" {
+		fmt.Printf("SpeisePlan %s (%s/%s)\n", version, runtime.GOOS, runtime.GOARCH)
+		return
+	}
+
+	// Auto-update from the release host, then re-exec the new binary (best-effort;
+	// no-op for dev builds, when unconfigured, or when the binary isn't writable).
+	maybeSelfUpdate()
+
 	addr := env("SPEISEPLAN_ADDR", ":8080")
 	dataDir := env("SPEISEPLAN_DATA", "data")
 	password := os.Getenv("SPEISEPLAN_PASSWORD") // optional shared password (HTTP basic auth)
@@ -76,6 +99,61 @@ func env(key, def string) string {
 		return v
 	}
 	return def
+}
+
+// maybeSelfUpdate checks the configured Forgejo/Gitea release for a newer version,
+// replaces this binary in place, and re-execs it. Everything here is best-effort:
+// any problem logs and lets the current version keep running.
+func maybeSelfUpdate() {
+	if version == "dev" {
+		return // never auto-update unversioned dev builds
+	}
+	if os.Getenv("_SPEISEPLAN_UPDATED") == "1" {
+		return // just re-exec'd after an update — don't loop
+	}
+	if strings.EqualFold(os.Getenv("SPEISEPLAN_UPDATE"), "off") {
+		return
+	}
+	repo := env("SPEISEPLAN_UPDATE_REPO", defaultUpdateRepo)
+	host := env("SPEISEPLAN_UPDATE_HOST", defaultUpdateHost)
+	if repo == "" || host == "" {
+		return // not configured
+	}
+
+	src, err := selfupdate.NewGiteaSource(selfupdate.GiteaConfig{
+		BaseURL: host, APIToken: os.Getenv("SPEISEPLAN_UPDATE_TOKEN"),
+	})
+	if err != nil {
+		log.Printf("self-update: %v", err)
+		return
+	}
+	up, err := selfupdate.NewUpdater(selfupdate.Config{Source: src})
+	if err != nil {
+		log.Printf("self-update: %v", err)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	latest, err := up.UpdateSelf(ctx, version, selfupdate.ParseSlug(repo))
+	if err != nil {
+		log.Printf("self-update: %v", err)
+		return
+	}
+	if latest == nil || !latest.GreaterThan(version) {
+		return // already up to date
+	}
+
+	log.Printf("self-update: %s -> %s, restarting…", version, latest.Version())
+	exe, err := os.Executable()
+	if err != nil {
+		log.Printf("self-update: cannot find executable (%v); please restart", err)
+		return
+	}
+	envv := append(os.Environ(), "_SPEISEPLAN_UPDATED=1")
+	if err := syscall.Exec(exe, os.Args, envv); err != nil {
+		log.Printf("self-update: re-exec failed (%v); please restart", err)
+	}
 }
 
 // splitCSV splits a comma-separated env value into trimmed, non-empty parts.
