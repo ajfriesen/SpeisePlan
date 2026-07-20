@@ -1,5 +1,5 @@
 // Package mealie parses Mealie's snake_case recipe export JSON and maps it onto
-// mise's loose model (minutes, single tag, free-form method, line-per-row
+// SpeisePlan's loose model (minutes, single tag, free-form method, line-per-row
 // ingredients). All mapping functions are pure and best-effort.
 package mealie
 
@@ -33,7 +33,7 @@ type Instruction struct {
 	Text  string `json:"text"`
 }
 
-// Recipe is the subset of the Mealie export we map into mise.
+// Recipe is the subset of the Mealie export we map into SpeisePlan.
 type Recipe struct {
 	Name              string        `json:"name"`
 	Slug              string        `json:"slug"`
@@ -63,7 +63,7 @@ func (r Recipe) Minutes() int64 {
 	return 0
 }
 
-// Tag maps to mise's single tag: first category, else first tag, lowercased.
+// Tag maps to SpeisePlan's single tag: first category, else first tag, lowercased.
 func (r Recipe) Tag() string {
 	if len(r.RecipeCategory) > 0 && strings.TrimSpace(r.RecipeCategory[0].Name) != "" {
 		return strings.ToLower(strings.TrimSpace(r.RecipeCategory[0].Name))

@@ -20,17 +20,17 @@ tidy: generate
 
 # Build the single binary
 build: generate
-    go build -o mise ./cmd/mise
+    go build -o speiseplan ./cmd/speiseplan
 
 # Build and run on :8080
 run: build
-    ./mise
+    ./speiseplan
 
 # Live-reload dev loop (regenerate templ + rerun on change)
 dev:
-    templ generate --watch --cmd "go run ./cmd/mise"
+    templ generate --watch --cmd "go run ./cmd/speiseplan"
 
 # Remove build output and generated templ code
 clean:
-    rm -f mise
+    rm -f speiseplan
     find . -name '*_templ.go' -delete

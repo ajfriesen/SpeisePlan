@@ -1,4 +1,4 @@
-# mise
+# SpeisePlan
 
 A fast, mobile-only weekly meal planner for a two-person household. Plan the week
 in one pass, minimal taps. Server-rendered Go + templ + SQLite + Datastar, shipped
@@ -27,11 +27,11 @@ Open <http://localhost:8080> — built and tuned for phone width (~440px).
 
 All optional, via environment variables:
 
-| Variable        | Default   | Purpose                                             |
-|-----------------|-----------|-----------------------------------------------------|
-| `MISE_ADDR`     | `:8080`   | Listen address.                                     |
-| `MISE_DATA`     | `data`    | Writable dir for `mise.db` and uploaded `photos/`.  |
-| `MISE_PASSWORD` | *(unset)* | If set, require HTTP basic auth (any user + this pw).|
+| Variable              | Default   | Purpose                                                   |
+|-----------------------|-----------|-----------------------------------------------------------|
+| `SPEISEPLAN_ADDR`     | `:8080`   | Listen address.                                           |
+| `SPEISEPLAN_DATA`     | `data`    | Writable dir for `speiseplan.db` and uploaded `photos/`.  |
+| `SPEISEPLAN_PASSWORD` | *(unset)* | If set, require HTTP basic auth (any user + this pw).     |
 
 Migrations run automatically on startup; past-dated staged meals are pruned.
 
@@ -41,18 +41,33 @@ Everything except the SQLite db and uploaded photos is embedded in the binary
 (static assets, fonts, templates), so deployment is one file plus a data dir.
 
 ```sh
-just build                       # -> ./mise
-# or a fully static-ish cross build:
-CGO_ENABLED=0 go build -o mise ./cmd/mise
+just build                       # -> ./speiseplan
+# or a fully static cross build:
+CGO_ENABLED=0 go build -o speiseplan ./cmd/speiseplan
 ```
 
-Copy `mise` to an always-on machine (home server / mini PC) and run it:
+Copy `speiseplan` to an always-on machine (home server / mini PC) and run it:
 
 ```sh
-MISE_DATA=/var/lib/mise MISE_PASSWORD=ourhousehold ./mise
+SPEISEPLAN_DATA=/var/lib/speiseplan SPEISEPLAN_PASSWORD=ourhousehold ./speiseplan
 ```
 
 It responds to `SIGINT`/`SIGTERM` with a graceful shutdown.
+
+### Docker
+
+```sh
+cp example.env .env       # edit TZ / SPEISEPLAN_PASSWORD / PUID+PGID
+mkdir -p data             # bind-mounted at /data, owned by your user
+docker compose build
+docker compose up -d      # serves on http://<host>:${SPEISEPLAN_PORT}
+```
+
+Import a Mealie export (see below) into the same data volume:
+
+```sh
+docker compose run --rm import -wipe   # from ./recipes (unpacked export)
+```
 
 ### Reachable from both phones (Tailscale)
 
@@ -60,17 +75,30 @@ The two of you don't edit at the same time, so v1 needs no live sync — it just
 needs to be reachable. Simplest path:
 
 1. Install [Tailscale](https://tailscale.com) on the server and both phones.
-2. Run `mise` on the server (e.g. `MISE_ADDR=:8080 ./mise`).
+2. Run SpeisePlan on the server (binary or `docker compose up -d`).
 3. From a phone on the tailnet, open `http://<server-tailscale-name>:8080`.
 4. **Add to Home Screen** — the web app manifest + icons make it launch
    full-screen like a native app.
 
-No public internet exposure required. Set `MISE_PASSWORD` for a shared password
-if you want a little extra protection.
+No public internet exposure required. Set `SPEISEPLAN_PASSWORD` for a shared
+password if you want a little extra protection.
+
+## Import from Mealie
+
+Export your Mealie recipes and unpack them into `recipes/` (each recipe as
+`recipes/<slug>/<slug>.json`, with optional `<slug>/images/`). Then:
+
+```sh
+just import -- -wipe      # imports recipes/ into ./data, clearing any sample seed first
+```
+
+`-wipe` starts from a clean slate; without it, re-runs skip recipes whose name
+already exists. Ingredients, method, source URL, cook time (best-effort, incl.
+German), the first category/tag, and photos are all mapped over.
 
 ## Status
 
-Milestones 1–9 complete: plan/week views, tap-to-stage (scroll-safe), day
-assignment, recipe detail (edit + ingredients + method), photos (URL or upload),
-and a deployable single binary. See `mise-build-plan.md` for the full spec and the
-documented v1 non-goals (live cross-device sync, shopping list).
+Complete: plan/week views, tap-to-stage (scroll-safe), day assignment, recipe
+detail (edit + ingredients + method), photos (URL or upload), Mealie import, and a
+deployable single binary / Docker image. See `mise-build-plan.md` for the original
+spec and the documented v1 non-goals (live cross-device sync, shopping list).

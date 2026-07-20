@@ -1,6 +1,6 @@
 {
-  "name": "mise",
-  "short_name": "mise",
+  "name": "SpeisePlan",
+  "short_name": "SpeisePlan",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

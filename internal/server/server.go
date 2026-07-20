@@ -17,10 +17,10 @@ import (
 	"github.com/a-h/templ"
 	"github.com/starfederation/datastar-go/datastar"
 
-	db "mise/internal/db/gen"
-	"mise/internal/store"
-	"mise/internal/view"
-	"mise/web"
+	db "speiseplan/internal/db/gen"
+	"speiseplan/internal/store"
+	"speiseplan/internal/view"
+	"speiseplan/web"
 )
 
 // Config holds runtime options for the server.
@@ -50,7 +50,7 @@ func New(st *store.Store, cfg Config) *Server {
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.password != "" && !s.authOK(r) {
-		w.Header().Set("WWW-Authenticate", `Basic realm="mise"`)
+		w.Header().Set("WWW-Authenticate", `Basic realm="SpeisePlan"`)
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}

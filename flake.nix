@@ -1,5 +1,5 @@
 {
-  description = "mise — a fast, mobile-only weekly meal planner";
+  description = "SpeisePlan — a fast, mobile-only weekly meal planner";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -22,7 +22,7 @@
           ];
 
           shellHook = ''
-            echo "mise devshell — go $(go version | awk '{print $3}'), templ, sqlc, goose, just"
+            echo "SpeisePlan devshell — go $(go version | awk '{print $3}'), templ, sqlc, goose, just"
           '';
         };
       });

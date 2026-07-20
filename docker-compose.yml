@@ -1,0 +1,25 @@
+services:
+  speiseplan:
+    build: .
+    image: speiseplan:latest
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    ports:
+      - "${SPEISEPLAN_PORT:-8080}:8080"
+    env_file: .env
+    volumes:
+      - ./data:/data
+
+  # One-off Mealie import from ./recipes (unpacked export). Run explicitly:
+  #   docker compose run --rm import          # skips duplicates
+  #   docker compose run --rm import -wipe     # clean slate first
+  import:
+    build: .
+    image: speiseplan:latest
+    profiles: ["import"]
+    user: "${PUID:-1000}:${PGID:-1000}"
+    entrypoint: ["speiseplan-import", "-dir", "/recipes"]
+    env_file: .env
+    volumes:
+      - ./data:/data
+      - ./recipes:/recipes:ro

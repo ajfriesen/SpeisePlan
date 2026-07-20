@@ -1,0 +1,17 @@
+# keep the build context small — never ship user data or local state into the image
+.git/
+.direnv/
+data/
+recipes/
+mealie-export.zip
+.env
+
+# local build artifacts + generated code (regenerated during the image build)
+/speiseplan
+/speiseplan-static
+*_templ.go
+
+# docs / compose (not needed inside the image)
+*.md
+docker-compose.yml
+example.env

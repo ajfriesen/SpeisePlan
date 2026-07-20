@@ -13,8 +13,8 @@ import (
 	"github.com/pressly/goose/v3"
 	_ "modernc.org/sqlite"
 
-	db "mise/internal/db/gen"
-	"mise/internal/db/migrations"
+	db "speiseplan/internal/db/gen"
+	"speiseplan/internal/db/migrations"
 )
 
 // Store bundles the raw *sql.DB (for transactions and startup housekeeping) with

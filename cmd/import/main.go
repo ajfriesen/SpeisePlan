@@ -1,6 +1,6 @@
 // Command import performs a one-time migration of a Mealie recipe export
 // (unpacked to <dir>/<slug>/<slug>.json, with optional <slug>/images/) into
-// mise's SQLite. Dedupes by recipe name; pass -wipe to start from a clean slate.
+// SpeisePlan's SQLite. Dedupes by recipe name; pass -wipe to start from a clean slate.
 package main
 
 import (
@@ -14,9 +14,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	db "mise/internal/db/gen"
-	"mise/internal/mealie"
-	"mise/internal/store"
+	db "speiseplan/internal/db/gen"
+	"speiseplan/internal/mealie"
+	"speiseplan/internal/store"
 )
 
 func main() {
@@ -24,13 +24,13 @@ func main() {
 	wipe := flag.Bool("wipe", false, "delete all existing recipes before importing")
 	flag.Parse()
 
-	dataDir := env("MISE_DATA", "data")
+	dataDir := env("SPEISEPLAN_DATA", "data")
 	photoDir := filepath.Join(dataDir, "photos")
 	if err := os.MkdirAll(photoDir, 0o755); err != nil {
 		log.Fatalf("create photo dir: %v", err)
 	}
 
-	st, err := store.Open(filepath.Join(dataDir, "mise.db"))
+	st, err := store.Open(filepath.Join(dataDir, "speiseplan.db"))
 	if err != nil {
 		log.Fatalf("open store: %v", err)
 	}
@@ -43,7 +43,7 @@ func main() {
 		}
 	}
 
-	// Existing names → skip-existing dedupe (mise has no external-id column).
+	// Existing names → skip-existing dedupe (SpeisePlan has no external-id column).
 	existing := map[string]bool{}
 	rows, err := st.Q.ListRecipes(ctx)
 	if err != nil {

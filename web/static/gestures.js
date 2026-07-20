@@ -1,4 +1,4 @@
-// gestures.js — scroll-safe tap for mise rows, plus a green stage flash.
+// gestures.js — scroll-safe tap for SpeisePlan rows, plus a green stage flash.
 //
 // Rows fire their action via native Datastar `data-on:click`. This script only
 // guarantees that a *scroll* never counts as a tap: if the pointer moved more

@@ -8,8 +8,8 @@ import (
 	"os"
 	"path/filepath"
 
-	db "mise/internal/db/gen"
-	"mise/internal/store"
+	db "speiseplan/internal/db/gen"
+	"speiseplan/internal/store"
 )
 
 type seedRecipe struct {
@@ -67,11 +67,11 @@ var seed = []seedRecipe{
 }
 
 func main() {
-	dataDir := os.Getenv("MISE_DATA")
+	dataDir := os.Getenv("SPEISEPLAN_DATA")
 	if dataDir == "" {
 		dataDir = "data"
 	}
-	st, err := store.Open(filepath.Join(dataDir, "mise.db"))
+	st, err := store.Open(filepath.Join(dataDir, "speiseplan.db"))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -119,5 +119,5 @@ func main() {
 		}
 	}
 
-	log.Printf("seeded %d recipes into %s", len(seed), filepath.Join(dataDir, "mise.db"))
+	log.Printf("seeded %d recipes into %s", len(seed), filepath.Join(dataDir, "speiseplan.db"))
 }

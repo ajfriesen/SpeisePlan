@@ -1,4 +1,4 @@
-module mise
+module speiseplan
 
 go 1.25.7
 

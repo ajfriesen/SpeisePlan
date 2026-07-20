@@ -11,21 +11,21 @@ import (
 	"syscall"
 	"time"
 
-	"mise/internal/server"
-	"mise/internal/store"
+	"speiseplan/internal/server"
+	"speiseplan/internal/store"
 )
 
 func main() {
-	addr := env("MISE_ADDR", ":8080")
-	dataDir := env("MISE_DATA", "data")
-	password := os.Getenv("MISE_PASSWORD") // optional shared password (HTTP basic auth)
+	addr := env("SPEISEPLAN_ADDR", ":8080")
+	dataDir := env("SPEISEPLAN_DATA", "data")
+	password := os.Getenv("SPEISEPLAN_PASSWORD") // optional shared password (HTTP basic auth)
 
 	photoDir := filepath.Join(dataDir, "photos")
 	if err := os.MkdirAll(photoDir, 0o755); err != nil {
 		log.Fatalf("create photo dir: %v", err)
 	}
 
-	st, err := store.Open(filepath.Join(dataDir, "mise.db"))
+	st, err := store.Open(filepath.Join(dataDir, "speiseplan.db"))
 	if err != nil {
 		log.Fatalf("open store: %v", err)
 	}
@@ -44,7 +44,7 @@ func main() {
 	defer stop()
 
 	go func() {
-		log.Printf("mise listening on http://localhost%s (data: %s)", addr, dataDir)
+		log.Printf("SpeisePlan listening on http://localhost%s (data: %s)", addr, dataDir)
 		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("serve: %v", err)
 		}
