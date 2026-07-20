@@ -90,6 +90,38 @@ Enterprise, and `SPEISEPLAN_UPDATE=off` disables updates. Updating is best-effor
 a failed check just logs and keeps the current version running. The Docker image is
 a `dev` build and does **not** self-update (update it via image pulls).
 
+### Run as a systemd service
+
+The bare binary runs cleanly under systemd. Keep the binary and data under one
+writable dir (`/var/lib/speiseplan`) so auto self-update can rewrite it in place;
+the re-exec after an update keeps the same PID, so systemd isn't disturbed.
+
+```sh
+# 1. dedicated user + dir
+sudo useradd --system --home /var/lib/speiseplan --shell /usr/sbin/nologin speiseplan
+sudo mkdir -p /var/lib/speiseplan/data
+sudo chown -R speiseplan:speiseplan /var/lib/speiseplan
+
+# 2. install the binary where the service user can rewrite it (self-update)
+sudo install -o speiseplan -g speiseplan -m 0755 speiseplan /var/lib/speiseplan/speiseplan
+
+# 3. config (root-owned secret); start from example.env, drop the Docker-only
+#    keys (SPEISEPLAN_PORT / PUID / PGID). SPEISEPLAN_DATA is set by the unit.
+sudo install -m 0600 example.env /etc/speiseplan.env
+sudo editor /etc/speiseplan.env        # set PASSWORD, RP_ID/ORIGIN, UPDATE_REPO, TZ…
+
+# 4. unit + start
+sudo cp deploy/speiseplan.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now speiseplan
+journalctl -u speiseplan -f
+```
+
+The example unit ([`deploy/speiseplan.service`](deploy/speiseplan.service)) runs as
+the `speiseplan` user with `ProtectSystem=strict` and `ReadWritePaths=/var/lib/speiseplan`.
+Put it behind your TLS-terminating reverse proxy (proxy → `127.0.0.1:8080`); set
+`SPEISEPLAN_ADDR=127.0.0.1:8080` in the env file to bind only locally.
+
 ### Docker
 
 ```sh

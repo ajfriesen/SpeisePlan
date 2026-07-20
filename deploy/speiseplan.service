@@ -1,0 +1,28 @@
+# SpeisePlan systemd unit. Install to /etc/systemd/system/speiseplan.service.
+# See the "Run as a systemd service" section of the README for setup steps.
+[Unit]
+Description=SpeisePlan meal planner
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=speiseplan
+Group=speiseplan
+EnvironmentFile=/etc/speiseplan.env
+# Set after EnvironmentFile so it wins: keep data + binary under one writable dir.
+Environment=SPEISEPLAN_DATA=/var/lib/speiseplan/data
+ExecStart=/var/lib/speiseplan/speiseplan
+WorkingDirectory=/var/lib/speiseplan
+Restart=on-failure
+RestartSec=3
+
+# Hardening. /var/lib/speiseplan is the only writable path — it holds the data
+# dir AND the binary, so auto self-update can rewrite the binary in place.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/speiseplan
+
+[Install]
+WantedBy=multi-user.target
