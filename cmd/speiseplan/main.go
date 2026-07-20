@@ -24,7 +24,7 @@ import (
 //   -ldflags "-X main.version=v1.2.3 -X main.defaultUpdateRepo=owner/repo"
 var (
 	version           = "dev"
-	defaultUpdateRepo = "" // GitHub owner/repo
+	defaultUpdateRepo = "ajfriesen/SpeisePlan" // GitHub owner/repo (overridable at build/run)
 )
 
 func main() {

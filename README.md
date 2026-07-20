@@ -102,7 +102,16 @@ sudo useradd --system --home /var/lib/speiseplan --shell /usr/sbin/nologin speis
 sudo mkdir -p /var/lib/speiseplan/data
 sudo chown -R speiseplan:speiseplan /var/lib/speiseplan
 
-# 2. install the binary where the service user can rewrite it (self-update)
+# 2. get the binary (self-update needs a versioned RELEASE build, not a dev build).
+#    Download the latest release for this machine from GitHub:
+REPO=ajfriesen/SpeisePlan
+TAG=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | grep '"tag_name"' | head -1 | cut -d'"' -f4)
+ARCH=$(uname -m); [ "$ARCH" = x86_64 ] && ARCH=amd64; [ "$ARCH" = aarch64 ] && ARCH=arm64
+curl -fsSL "https://github.com/$REPO/releases/download/$TAG/speiseplan_${TAG#v}_linux_$ARCH.tar.gz" | tar xz
+#    (or build it yourself in the repo: `just build` -> ./speiseplan; this is a
+#     "dev" build that won't self-update)
+
+# install it where the service user can rewrite it (so self-update works)
 sudo install -o speiseplan -g speiseplan -m 0755 speiseplan /var/lib/speiseplan/speiseplan
 
 # 3. config (root-owned secret); start from example.env, drop the Docker-only
