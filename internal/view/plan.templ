@@ -3,9 +3,9 @@ package view
 import "fmt"
 
 // Page is the full plan view: header, staging area, filter, library.
-templ Page(recipes []Recipe, staged []StagedMeal, week []Day) {
+templ Page(recipes []Recipe, staged []StagedMeal, week []Day, account bool) {
 	@Layout() {
-		@Header(week)
+		@Header(week, account)
 		@MainPlan(recipes, staged, week)
 		<div id="sheet"></div>
 	}
@@ -66,7 +66,7 @@ templ WeekView(staged []StagedMeal, week []Day) {
 	</section>
 }
 
-templ Header(week []Day) {
+templ Header(week []Day, account bool) {
 	<header class="header" data-signals:openPicker="0" data-signals:wk="0">
 		<div class="header-row">
 			<div class="brand">
@@ -75,9 +75,14 @@ templ Header(week []Day) {
 					{ week[0].DOW } { fmt.Sprint(week[0].Date) } — { week[6].DOW } { fmt.Sprint(week[6].Date) }
 				</span>
 			</div>
-			<div class="toggle">
-				<button class="toggle-btn" data-class="{active: $wk == 0}" data-on:click="$wk = 0; @get('/fragments/plan')" aria-label="plan">@templ.Raw(IconSVG("list", 15))</button>
-				<button class="toggle-btn" data-class="{active: $wk == 1}" data-on:click="$wk = 1; @get('/fragments/week')" aria-label="week">@templ.Raw(IconSVG("calendar", 15))</button>
+			<div class="header-actions">
+				<div class="toggle">
+					<button class="toggle-btn" data-class="{active: $wk == 0}" data-on:click="$wk = 0; @get('/fragments/plan')" aria-label="plan">@templ.Raw(IconSVG("list", 15))</button>
+					<button class="toggle-btn" data-class="{active: $wk == 1}" data-on:click="$wk = 1; @get('/fragments/week')" aria-label="week">@templ.Raw(IconSVG("calendar", 15))</button>
+				</div>
+				if account {
+					<a class="account-link" href="/account" aria-label="account">@templ.Raw(IconSVG("user", 16))</a>
+				}
 			</div>
 		</div>
 	</header>

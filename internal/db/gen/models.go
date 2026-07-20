@@ -4,6 +4,16 @@
 
 package db
 
+type Credential struct {
+	ID           int64  `json:"id"`
+	UserID       int64  `json:"user_id"`
+	CredentialID []byte `json:"credential_id"`
+	Data         string `json:"data"`
+	Label        string `json:"label"`
+	CreatedAt    string `json:"created_at"`
+	LastUsedAt   string `json:"last_used_at"`
+}
+
 type Ingredient struct {
 	ID       int64  `json:"id"`
 	RecipeID int64  `json:"recipe_id"`
@@ -23,10 +33,25 @@ type Recipe struct {
 	UpdatedAt string `json:"updated_at"`
 }
 
+type Session struct {
+	Token     string `json:"token"`
+	UserID    int64  `json:"user_id"`
+	CreatedAt string `json:"created_at"`
+	ExpiresAt string `json:"expires_at"`
+}
+
 type StagedMeal struct {
 	ID        int64   `json:"id"`
 	RecipeID  int64   `json:"recipe_id"`
 	Day       *string `json:"day"`
 	Position  int64   `json:"position"`
 	CreatedAt string  `json:"created_at"`
+}
+
+type User struct {
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+	Handle      []byte `json:"handle"`
+	CreatedAt   string `json:"created_at"`
 }

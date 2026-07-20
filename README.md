@@ -31,9 +31,24 @@ All optional, via environment variables:
 |-----------------------|-----------|-----------------------------------------------------------|
 | `SPEISEPLAN_ADDR`     | `:8080`   | Listen address.                                           |
 | `SPEISEPLAN_DATA`     | `data`    | Writable dir for `speiseplan.db` and uploaded `photos/`.  |
-| `SPEISEPLAN_PASSWORD` | *(unset)* | If set, require HTTP basic auth (any user + this pw).     |
+| `SPEISEPLAN_PASSWORD` | *(unset)* | Shared secret: passkey bootstrap/recovery, or (without passkeys) HTTP basic auth. |
+| `SPEISEPLAN_RP_ID`    | *(unset)* | Enable **passkeys**: the public host (no scheme/port).    |
+| `SPEISEPLAN_ORIGIN`   | *(unset)* | Allowed https origin(s), comma-separated.                 |
+| `SPEISEPLAN_RP_NAME`  | `SpeisePlan` | Passkey display name.                                  |
+| `SPEISEPLAN_INSECURE_COOKIES` | *(unset)* | Drop the `Secure` cookie flag (local http testing only). |
 
-Migrations run automatically on startup; past-dated staged meals are pruned.
+Migrations run automatically on startup; past-dated staged meals and expired
+sessions are pruned.
+
+### Login (passkeys)
+
+Set `SPEISEPLAN_RP_ID` + `SPEISEPLAN_ORIGIN` + `SPEISEPLAN_PASSWORD` to require login.
+WebAuthn needs HTTPS, so terminate TLS at your reverse proxy for that host and point
+`RP_ID`/`ORIGIN` at it. First visit `/setup`: pick a username, enter the shared
+password, and create a passkey. After that, "Sign in with passkey" (usernameless) is
+the day-to-day login; the shared password (`/login` → username + password) is the
+fallback if a device is lost — then re-add a passkey and delete the old one under
+`/account`.
 
 ## Build & deploy
 

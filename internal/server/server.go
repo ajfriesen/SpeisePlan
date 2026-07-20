@@ -17,6 +17,7 @@ import (
 	"github.com/a-h/templ"
 	"github.com/starfederation/datastar-go/datastar"
 
+	"speiseplan/internal/auth"
 	db "speiseplan/internal/db/gen"
 	"speiseplan/internal/store"
 	"speiseplan/internal/view"
@@ -26,7 +27,13 @@ import (
 // Config holds runtime options for the server.
 type Config struct {
 	PhotoDir string // writable dir for uploaded photos
-	Password string // if non-empty, require HTTP basic auth
+	Password string // shared secret: basic-auth fallback, or passkey bootstrap/recovery
+
+	// Passkeys are enabled when RPID is set (HTTPS terminated by a reverse proxy).
+	RPID            string
+	RPOrigins       []string
+	RPName          string
+	InsecureCookies bool
 }
 
 // Server wires routing and holds shared dependencies.
@@ -35,26 +42,47 @@ type Server struct {
 	st       *store.Store
 	photoDir string
 	password string
+	auth     *auth.Auth   // nil when passkeys are disabled
+	handler  http.Handler // mux, optionally wrapped by the auth middleware
 }
 
-func New(st *store.Store, cfg Config) *Server {
+func New(st *store.Store, cfg Config) (*Server, error) {
 	s := &Server{
 		mux:      http.NewServeMux(),
 		st:       st,
 		photoDir: cfg.PhotoDir,
 		password: cfg.Password,
 	}
+	if cfg.RPID != "" {
+		a, err := auth.New(st, auth.Config{
+			RPID:          cfg.RPID,
+			RPOrigins:     cfg.RPOrigins,
+			RPName:        cfg.RPName,
+			Password:      cfg.Password,
+			SecureCookies: !cfg.InsecureCookies,
+		})
+		if err != nil {
+			return nil, err
+		}
+		s.auth = a
+	}
 	s.routes()
-	return s
+	if s.auth != nil {
+		s.handler = s.auth.Middleware(s.mux)
+	} else {
+		s.handler = s.mux
+	}
+	return s, nil
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if s.password != "" && !s.authOK(r) {
+	// Legacy basic-auth only applies when passkeys are disabled.
+	if s.auth == nil && s.password != "" && !s.authOK(r) {
 		w.Header().Set("WWW-Authenticate", `Basic realm="SpeisePlan"`)
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	s.mux.ServeHTTP(w, r)
+	s.handler.ServeHTTP(w, r)
 }
 
 // authOK accepts any username with the configured shared password.
@@ -88,6 +116,14 @@ func (s *Server) routes() {
 
 	// Uploaded photos, served from the writable dir on disk.
 	s.mux.Handle("GET /photos/", http.StripPrefix("/photos/", http.FileServer(http.Dir(s.photoDir))))
+
+	// Auth: API endpoints + login/setup/account pages.
+	if s.auth != nil {
+		s.auth.Routes(s.mux)
+		s.mux.HandleFunc("GET /login", s.login)
+		s.mux.HandleFunc("GET /setup", s.setup)
+		s.mux.HandleFunc("GET /account", s.account)
+	}
 }
 
 // fragPlan swaps #main back to the plan view (fresh from the DB).
@@ -342,7 +378,7 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_ = view.Page(recipeViews(recipeRows), stagedViews(stagedRows), view.Week()).Render(ctx, w)
+	_ = view.Page(recipeViews(recipeRows), stagedViews(stagedRows), view.Week(), s.auth != nil).Render(ctx, w)
 }
 
 // stage inserts a new staged meal for the recipe, then patches the staging area

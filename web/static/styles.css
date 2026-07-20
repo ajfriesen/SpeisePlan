@@ -52,6 +52,36 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
   z-index: 20;
 }
 .header-row { display: flex; align-items: baseline; justify-content: space-between; }
+.header-actions { display: flex; align-items: center; gap: 10px; }
+.account-link { display: flex; align-items: center; color: var(--soft); text-decoration: none; }
+
+/* --- auth pages (login / setup / account) --- */
+.auth-wrap { max-width: 440px; margin: 0 auto; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.auth-card { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+.auth-title { font-size: 26px; font-weight: 700; letter-spacing: -.02em; text-align: center; margin-bottom: 4px; }
+.auth-sub { color: var(--soft); font-size: 14px; line-height: 1.5; margin: 0; }
+.auth-field {
+  border: 1px solid var(--hair); border-radius: 10px; padding: 12px 13px; background: var(--panel);
+  font-family: var(--sans); font-size: 15px; color: var(--ink);
+}
+.auth-btn {
+  border: none; border-radius: 10px; padding: 13px; cursor: pointer;
+  background: var(--green); color: var(--paper);
+  font-family: var(--mono); font-size: 13px; font-weight: 600; letter-spacing: .06em;
+}
+.auth-btn-ghost { background: none; border: 1px solid var(--hair); color: var(--ink); }
+.auth-btn-link { border: none; background: none; cursor: pointer; color: var(--red); font-family: var(--sans); font-size: 14px; }
+.auth-divider { display: flex; align-items: center; gap: 10px; color: var(--faint); font-family: var(--mono); font-size: 11px; }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.auth-error { color: var(--red); font-size: 13px; min-height: 1em; text-align: center; }
+.auth-alt { text-align: center; color: var(--green-deep); font-size: 14px; text-decoration: none; margin-top: 4px; }
+.auth-row { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+.passkey-list { display: flex; flex-direction: column; gap: 8px; }
+.passkey-item { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel); }
+.passkey-meta { display: flex; flex-direction: column; gap: 2px; }
+.passkey-label { font-size: 15px; font-weight: 500; }
+.passkey-created { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+.passkey-del { border: none; background: none; cursor: pointer; color: var(--faint); display: flex; }
 .brand { display: flex; align-items: baseline; gap: 8px; }
 .wordmark { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
 .week-range { font-family: var(--mono); font-size: 10px; color: var(--faint); letter-spacing: .14em; }

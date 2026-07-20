@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -31,12 +32,25 @@ func main() {
 	}
 	defer st.Close()
 
-	// Prune past staged meals on startup so the plan self-cleans.
+	// Prune past staged meals + expired sessions on startup.
 	if err := st.Q.PrunePastStaged(context.Background()); err != nil {
-		log.Printf("prune on startup: %v", err)
+		log.Printf("prune staged on startup: %v", err)
+	}
+	if err := st.Q.DeleteExpiredSessions(context.Background()); err != nil {
+		log.Printf("prune sessions on startup: %v", err)
 	}
 
-	srv := server.New(st, server.Config{PhotoDir: photoDir, Password: password})
+	srv, err := server.New(st, server.Config{
+		PhotoDir:        photoDir,
+		Password:        password,
+		RPID:            os.Getenv("SPEISEPLAN_RP_ID"),
+		RPOrigins:       splitCSV(os.Getenv("SPEISEPLAN_ORIGIN")),
+		RPName:          env("SPEISEPLAN_RP_NAME", "SpeisePlan"),
+		InsecureCookies: os.Getenv("SPEISEPLAN_INSECURE_COOKIES") != "",
+	})
+	if err != nil {
+		log.Fatalf("server: %v", err)
+	}
 	httpSrv := &http.Server{Addr: addr, Handler: srv}
 
 	// Graceful shutdown on SIGINT/SIGTERM.
@@ -62,4 +76,15 @@ func env(key, def string) string {
 		return v
 	}
 	return def
+}
+
+// splitCSV splits a comma-separated env value into trimmed, non-empty parts.
+func splitCSV(s string) []string {
+	var out []string
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
