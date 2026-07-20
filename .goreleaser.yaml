@@ -1,0 +1,49 @@
+# GoReleaser — builds cross-platform binaries and publishes a GitHub release on
+# tag push. The binary bakes in its version + repo so it can self-update.
+# Local check:  goreleaser check   |   dry run:  goreleaser release --snapshot --clean
+version: 2
+project_name: speiseplan
+
+before:
+  # Generated *_templ.go and sqlc output are committed, so the build needs no
+  # codegen toolchain — just fetch modules.
+  hooks:
+    - go mod download
+
+builds:
+  - id: speiseplan
+    main: ./cmd/speiseplan
+    binary: speiseplan
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X main.version={{ .Version }}
+      - -X main.defaultUpdateRepo={{ .Env.GITHUB_REPOSITORY }}
+
+archives:
+  - id: speiseplan
+    # Name so go-selfupdate matches the running OS/arch, e.g.
+    # speiseplan_1.3.0_linux_amd64.tar.gz
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+
+release:
+  draft: false
+  prerelease: auto

@@ -17,8 +17,9 @@
             templ     # templ generate
             sqlc      # type-safe queries (Milestone 2+)
             goose     # migrations (Milestone 2+)
-            just      # task runner
-            sqlite    # sqlite3 CLI for poking at the db
+            just       # task runner
+            goreleaser # cross-platform release builds
+            sqlite     # sqlite3 CLI for poking at the db
           ];
 
           shellHook = ''

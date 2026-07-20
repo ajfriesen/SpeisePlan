@@ -20,14 +20,11 @@ import (
 	"speiseplan/internal/store"
 )
 
-// Build-time values. Set on release:
-//   -ldflags "-X main.version=v1.2.3
-//             -X main.defaultUpdateRepo=owner/repo
-//             -X main.defaultUpdateHost=https://forgejo.example.com"
+// Build-time values (see .goreleaser.yaml). Set on release:
+//   -ldflags "-X main.version=v1.2.3 -X main.defaultUpdateRepo=owner/repo"
 var (
 	version           = "dev"
-	defaultUpdateRepo = ""
-	defaultUpdateHost = ""
+	defaultUpdateRepo = "" // GitHub owner/repo
 )
 
 func main() {
@@ -101,7 +98,7 @@ func env(key, def string) string {
 	return def
 }
 
-// maybeSelfUpdate checks the configured Forgejo/Gitea release for a newer version,
+// maybeSelfUpdate checks the configured GitHub release for a newer version,
 // replaces this binary in place, and re-execs it. Everything here is best-effort:
 // any problem logs and lets the current version keep running.
 func maybeSelfUpdate() {
@@ -115,13 +112,13 @@ func maybeSelfUpdate() {
 		return
 	}
 	repo := env("SPEISEPLAN_UPDATE_REPO", defaultUpdateRepo)
-	host := env("SPEISEPLAN_UPDATE_HOST", defaultUpdateHost)
-	if repo == "" || host == "" {
+	if repo == "" {
 		return // not configured
 	}
 
-	src, err := selfupdate.NewGiteaSource(selfupdate.GiteaConfig{
-		BaseURL: host, APIToken: os.Getenv("SPEISEPLAN_UPDATE_TOKEN"),
+	src, err := selfupdate.NewGitHubSource(selfupdate.GitHubConfig{
+		APIToken:          os.Getenv("SPEISEPLAN_UPDATE_TOKEN"), // optional; for private repos / rate limits
+		EnterpriseBaseURL: os.Getenv("SPEISEPLAN_UPDATE_HOST"),  // optional; only for GitHub Enterprise
 	})
 	if err != nil {
 		log.Printf("self-update: %v", err)

@@ -1,6 +1,7 @@
 # build output
 /speiseplan
 /speiseplan-static
+/dist/
 
 # NOTE: generated *_templ.go files are committed so a plain `go build` (and
 # `go install` / release builds) works without the templ toolchain.

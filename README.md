@@ -70,26 +70,25 @@ SPEISEPLAN_DATA=/var/lib/speiseplan SPEISEPLAN_PASSWORD=ourhousehold ./speisepla
 It responds to `SIGINT`/`SIGTERM` with a graceful shutdown. `speiseplan version`
 prints the build.
 
-### Self-update (bare-binary deploys)
+### Releases & self-update (bare-binary deploys)
 
-A **versioned** build auto-updates on startup from your Forgejo/Gitea releases and
-re-execs the new binary. Bake the version + release location in at build time:
+Releases are cut with **[GoReleaser](https://goreleaser.com)** on a tag push: the
+`release` GitHub Actions workflow builds `linux`/`darwin` × `amd64`/`arm64`
+binaries and publishes a GitHub release. Each binary bakes in its version and
+`owner/repo` (from `GITHUB_REPOSITORY`), so a **versioned** build auto-updates on
+startup from GitHub releases and re-execs the new binary.
 
 ```sh
-go build -ldflags "\
-  -X main.version=v1.3.0 \
-  -X main.defaultUpdateRepo=you/speiseplan \
-  -X main.defaultUpdateHost=https://forgejo.example.com" \
-  -o speiseplan ./cmd/speiseplan
+git tag v1.3.0 && git push --tags     # -> Actions builds + publishes the release
+goreleaser check                       # validate .goreleaser.yaml locally
+goreleaser release --snapshot --clean  # local dry-run build
 ```
 
-At runtime, `SPEISEPLAN_UPDATE_REPO` / `SPEISEPLAN_UPDATE_HOST` (and
-`SPEISEPLAN_UPDATE_TOKEN` for private repos) override those; `SPEISEPLAN_UPDATE=off`
-disables it. Release assets must be named so [go-selfupdate](https://github.com/creativeprojects/go-selfupdate)
-matches your OS/arch (e.g. `speiseplan_v1.3.0_linux_amd64.tar.gz`). Updating is
-best-effort — a failed check just logs and keeps the current version running. The
-Docker image is a `dev` build and does **not** self-update (update it via image
-pulls).
+At runtime, `SPEISEPLAN_UPDATE_REPO` overrides the baked repo, `SPEISEPLAN_UPDATE_TOKEN`
+authenticates (private repos / rate limits), `SPEISEPLAN_UPDATE_HOST` targets GitHub
+Enterprise, and `SPEISEPLAN_UPDATE=off` disables updates. Updating is best-effort —
+a failed check just logs and keeps the current version running. The Docker image is
+a `dev` build and does **not** self-update (update it via image pulls).
 
 ### Docker
 
