@@ -15,6 +15,9 @@ if [ -f "$OPTIONS" ]; then
     val="$(jq -r '.password // empty' "$OPTIONS")"
     [ -n "$val" ] && export SPEISEPLAN_PASSWORD="$val"
 
+    val="$(jq -r '.api_token // empty' "$OPTIONS")"
+    [ -n "$val" ] && export SPEISEPLAN_API_TOKEN="$val"
+
     val="$(jq -r '.timezone // empty' "$OPTIONS")"
     [ -n "$val" ] && export TZ="$val"
 fi

@@ -35,3 +35,12 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = view.Account(sess.Username, passkeys).Render(r.Context(), w)
 }
+
+// settings exposes the API token and instance id so they can be pasted into the
+// Home Assistant integration. Registered unconditionally: in password-only mode
+// basic auth already gates it, and with passkeys on the middleware redirects
+// anonymous visitors to /login.
+func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = view.Settings(s.instanceID, s.apiToken, s.version).Render(r.Context(), w)
+}

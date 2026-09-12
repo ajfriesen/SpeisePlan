@@ -1,0 +1,43 @@
+package view
+
+// Settings shows the values a machine client (the Home Assistant integration)
+// needs to connect. It reuses AuthLayout so it is reachable in password-only
+// mode too, where /account does not exist.
+templ Settings(instanceID, apiToken, version string) {
+	@AuthLayout("Settings") {
+		<div class="auth-card">
+			<div class="auth-title">Settings</div>
+			<p class="auth-sub">
+				Connect the Home Assistant integration with the values below. Anyone
+				holding the API token can read your meal plan and recipe photos.
+			</p>
+			<div class="setting">
+				<div class="setting-label">API token</div>
+				<div class="setting-value" id="api-token" data-secret={ apiToken }>••••••••••••••••</div>
+				<div class="setting-actions">
+					<button class="auth-btn auth-btn-ghost" id="btn-reveal">Reveal</button>
+					<button class="auth-btn auth-btn-ghost" id="btn-copy">Copy</button>
+				</div>
+				<p class="setting-hint">
+					Set <code>SPEISEPLAN_API_TOKEN</code> (or the add-on's <code>api_token</code>
+					option) to choose your own. Leave it unset and this generated one is used.
+				</p>
+			</div>
+			<div class="setting">
+				<div class="setting-label">Instance ID</div>
+				<div class="setting-value">{ instanceID }</div>
+				<p class="setting-hint">
+					Identifies this SpeisePlan to Home Assistant. It lives in the database —
+					restoring a backup with a different one makes Home Assistant treat this as
+					a new device.
+				</p>
+			</div>
+			<div class="setting">
+				<div class="setting-label">Version</div>
+				<div class="setting-value">{ version }</div>
+			</div>
+			<a class="auth-alt" href="/">Back to app</a>
+		</div>
+		<script src="/static/settings.js" defer></script>
+	}
+}

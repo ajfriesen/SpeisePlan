@@ -80,6 +80,7 @@ templ Header(week []Day, account bool) {
 					<button class="toggle-btn" data-class="{active: $wk == 0}" data-on:click="$wk = 0; @get('/fragments/plan')" aria-label="plan">@templ.Raw(IconSVG("list", 15))</button>
 					<button class="toggle-btn" data-class="{active: $wk == 1}" data-on:click="$wk = 1; @get('/fragments/week')" aria-label="week">@templ.Raw(IconSVG("calendar", 15))</button>
 				</div>
+				<a class="account-link" href="/settings" aria-label="settings">@templ.Raw(IconSVG("settings", 16))</a>
 				if account {
 					<a class="account-link" href="/account" aria-label="account">@templ.Raw(IconSVG("user", 16))</a>
 				}

@@ -2,6 +2,10 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
@@ -16,6 +20,7 @@ import (
 
 	selfupdate "github.com/creativeprojects/go-selfupdate"
 
+	db "speiseplan/internal/db/gen"
 	"speiseplan/internal/server"
 	"speiseplan/internal/store"
 )
@@ -60,6 +65,27 @@ func main() {
 		log.Printf("prune sessions on startup: %v", err)
 	}
 
+	// Stable identity for API clients: the Home Assistant integration keys its
+	// device on this, so it must survive restarts.
+	instanceID, err := getOrCreateMeta(context.Background(), st, "instance_id", func() string {
+		return hex.EncodeToString(randBytes(16))
+	})
+	if err != nil {
+		log.Fatalf("instance id: %v", err)
+	}
+
+	// The API token is generated on first boot so the API works out of the box;
+	// SPEISEPLAN_API_TOKEN overrides it and is never written to the database.
+	apiToken := os.Getenv("SPEISEPLAN_API_TOKEN")
+	if apiToken == "" {
+		apiToken, err = getOrCreateMeta(context.Background(), st, "api_token", func() string {
+			return base64.RawURLEncoding.EncodeToString(randBytes(32))
+		})
+		if err != nil {
+			log.Fatalf("api token: %v", err)
+		}
+	}
+
 	srv, err := server.New(st, server.Config{
 		PhotoDir:        photoDir,
 		Password:        password,
@@ -67,6 +93,9 @@ func main() {
 		RPOrigins:       splitCSV(os.Getenv("SPEISEPLAN_ORIGIN")),
 		RPName:          env("SPEISEPLAN_RP_NAME", "SpeisePlan"),
 		InsecureCookies: os.Getenv("SPEISEPLAN_INSECURE_COOKIES") != "",
+		APIToken:        apiToken,
+		InstanceID:      instanceID,
+		Version:         version,
 	})
 	if err != nil {
 		log.Fatalf("server: %v", err)
@@ -96,6 +125,32 @@ func env(key, def string) string {
 		return v
 	}
 	return def
+}
+
+// getOrCreateMeta reads a persisted value from app_meta, generating and storing
+// one on first call. Used for values that must be stable across restarts but
+// that nobody should have to invent by hand.
+func getOrCreateMeta(ctx context.Context, st *store.Store, key string, gen func() string) (string, error) {
+	v, err := st.Q.GetMeta(ctx, key)
+	if err == nil && v != "" {
+		return v, nil
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+	v = gen()
+	if err := st.Q.SetMeta(ctx, db.SetMetaParams{Key: key, Value: v}); err != nil {
+		return "", err
+	}
+	return v, nil
+}
+
+func randBytes(n int) []byte {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		log.Fatalf("read random: %v", err)
+	}
+	return b
 }
 
 // maybeSelfUpdate checks the configured GitHub release for a newer version,

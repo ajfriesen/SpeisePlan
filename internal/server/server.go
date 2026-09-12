@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -34,24 +36,37 @@ type Config struct {
 	RPOrigins       []string
 	RPName          string
 	InsecureCookies bool
+
+	// Machine-client access (the Home Assistant integration). APIToken
+	// authenticates read-only GETs under /api/ and /photos/; InstanceID is the
+	// stable identity clients key on. Version is reported by /api/v1/info.
+	APIToken   string
+	InstanceID string
+	Version    string
 }
 
 // Server wires routing and holds shared dependencies.
 type Server struct {
-	mux      *http.ServeMux
-	st       *store.Store
-	photoDir string
-	password string
-	auth     *auth.Auth   // nil when passkeys are disabled
-	handler  http.Handler // mux, optionally wrapped by the auth middleware
+	mux        *http.ServeMux
+	st         *store.Store
+	photoDir   string
+	password   string
+	apiToken   string
+	instanceID string
+	version    string
+	auth       *auth.Auth   // nil when passkeys are disabled
+	handler    http.Handler // mux, optionally wrapped by the auth middleware
 }
 
 func New(st *store.Store, cfg Config) (*Server, error) {
 	s := &Server{
-		mux:      http.NewServeMux(),
-		st:       st,
-		photoDir: cfg.PhotoDir,
-		password: cfg.Password,
+		mux:        http.NewServeMux(),
+		st:         st,
+		photoDir:   cfg.PhotoDir,
+		password:   cfg.Password,
+		apiToken:   cfg.APIToken,
+		instanceID: cfg.InstanceID,
+		version:    cfg.Version,
 	}
 	if cfg.RPID != "" {
 		a, err := auth.New(st, auth.Config{
@@ -76,6 +91,13 @@ func New(st *store.Store, cfg Config) (*Server, error) {
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// A valid API token satisfies auth on its own, in either mode. bearerOK
+	// already restricts method and path, so going straight to the mux (past both
+	// the basic-auth fallback and the passkey middleware) widens nothing.
+	if s.bearerOK(r) {
+		s.mux.ServeHTTP(w, r)
+		return
+	}
 	// Legacy basic-auth only applies when passkeys are disabled.
 	if s.auth == nil && s.password != "" && !s.authOK(r) {
 		w.Header().Set("WWW-Authenticate", `Basic realm="SpeisePlan"`)
@@ -89,6 +111,33 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *Server) authOK(r *http.Request) bool {
 	_, pass, ok := r.BasicAuth()
 	return ok && subtle.ConstantTimeCompare([]byte(pass), []byte(s.password)) == 1
+}
+
+// bearerOK reports whether the request carries the API token and targets a
+// read-only endpoint the token is allowed to reach.
+func (s *Server) bearerOK(r *http.Request) bool {
+	// An unset token must never authenticate: comparing "" to "" succeeds, so
+	// without this guard a blank `Authorization: Bearer ` would let anyone read
+	// the plan on an otherwise password-protected instance.
+	if s.apiToken == "" {
+		return false
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		return false
+	}
+	// Check the normalised path, so "/api/../stage/1" can't slip through a
+	// prefix test that ServeMux later resolves somewhere else entirely.
+	p := path.Clean(r.URL.Path)
+	if !strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/photos/") {
+		return false
+	}
+	tok, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok {
+		return false
+	}
+	// Compare digests so the comparison can't leak the token's length.
+	want, got := sha256.Sum256([]byte(s.apiToken)), sha256.Sum256([]byte(tok))
+	return subtle.ConstantTimeCompare(want[:], got[:]) == 1
 }
 
 func (s *Server) routes() {
@@ -114,8 +163,19 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /fragments/plan", s.fragPlan)
 	s.mux.HandleFunc("GET /fragments/week", s.fragWeek)
 
-	// Uploaded photos, served from the writable dir on disk.
-	s.mux.Handle("GET /photos/", http.StripPrefix("/photos/", http.FileServer(http.Dir(s.photoDir))))
+	// Uploaded photos, served from the writable dir on disk. noDirListing keeps
+	// http.FileServer from enumerating the directory, which the API token would
+	// otherwise reach.
+	s.mux.Handle("GET /photos/", noDirListing(http.StripPrefix("/photos/", http.FileServer(http.Dir(s.photoDir)))))
+
+	// Read-only JSON API for machine clients (see api.go).
+	s.mux.HandleFunc("GET /api/v1/info", s.apiInfoHandler)
+	s.mux.HandleFunc("GET /api/v1/plan", s.apiPlanHandler)
+	s.mux.HandleFunc("GET /api/v1/recipes/{id}/photo", s.apiPhotoHandler)
+
+	// Settings: always available, so the API token is reachable in both auth
+	// modes (unlike /account, which only exists with passkeys on).
+	s.mux.HandleFunc("GET /settings", s.settings)
 
 	// Auth: API endpoints + login/setup/account pages.
 	if s.auth != nil {
@@ -124,6 +184,18 @@ func (s *Server) routes() {
 		s.mux.HandleFunc("GET /setup", s.setup)
 		s.mux.HandleFunc("GET /account", s.account)
 	}
+}
+
+// noDirListing turns a request for a directory into a 404 rather than letting
+// http.FileServer render an index of every uploaded photo.
+func noDirListing(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/") {
+			http.NotFound(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // fragPlan swaps #main back to the plan view (fresh from the DB).

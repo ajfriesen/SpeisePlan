@@ -23,6 +23,72 @@ func (q *Queries) AssignDay(ctx context.Context, arg AssignDayParams) error {
 	return err
 }
 
+const listPlan = `-- name: ListPlan :many
+SELECT sm.id, sm.recipe_id, sm.day, sm.position, sm.created_at,
+       r.name, r.minutes, r.tag, r.photo_path, r.source_url, r.updated_at
+FROM staged_meals sm
+JOIN recipes r ON r.id = sm.recipe_id
+WHERE sm.day IS NULL OR (sm.day >= ?1 AND sm.day <= ?2)
+ORDER BY (sm.day IS NULL), sm.day, sm.position, sm.created_at, sm.id
+`
+
+type ListPlanParams struct {
+	Start *string `json:"start"`
+	End   *string `json:"end"`
+}
+
+type ListPlanRow struct {
+	ID        int64   `json:"id"`
+	RecipeID  int64   `json:"recipe_id"`
+	Day       *string `json:"day"`
+	Position  int64   `json:"position"`
+	CreatedAt string  `json:"created_at"`
+	Name      string  `json:"name"`
+	Minutes   int64   `json:"minutes"`
+	Tag       string  `json:"tag"`
+	PhotoPath string  `json:"photo_path"`
+	SourceUrl string  `json:"source_url"`
+	UpdatedAt string  `json:"updated_at"`
+}
+
+// ListPlan is the read model for the JSON API. Unlike ListStaged it carries
+// source_url + tag (the API exposes the recipe link) and takes the window as
+// parameters so the dates are computed in Go, consistent with view.Week().
+func (q *Queries) ListPlan(ctx context.Context, arg ListPlanParams) ([]ListPlanRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPlan, arg.Start, arg.End)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPlanRow
+	for rows.Next() {
+		var i ListPlanRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RecipeID,
+			&i.Day,
+			&i.Position,
+			&i.CreatedAt,
+			&i.Name,
+			&i.Minutes,
+			&i.Tag,
+			&i.PhotoPath,
+			&i.SourceUrl,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStaged = `-- name: ListStaged :many
 SELECT sm.id, sm.recipe_id, sm.day, sm.position, sm.created_at, r.name, r.minutes, r.photo_path,
   CAST(r.source_url <> '' OR r.method <> '' OR r.photo_path <> ''

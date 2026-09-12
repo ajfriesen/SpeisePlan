@@ -266,7 +266,7 @@ func Account(username string, passkeys []Passkey) templ.Component {
 					}
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</div><button id=\"btn-add\" class=\"auth-btn\">Add a passkey</button><div id=\"auth-error\" class=\"auth-error\"></div><div class=\"auth-row\"><a class=\"auth-alt\" href=\"/\">Back to app</a> <button id=\"btn-logout\" class=\"auth-btn-link\">Log out</button></div></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</div><button id=\"btn-add\" class=\"auth-btn\">Add a passkey</button><div id=\"auth-error\" class=\"auth-error\"></div><div class=\"auth-row\"><a class=\"auth-alt\" href=\"/settings\">Settings</a> <a class=\"auth-alt\" href=\"/\">Back to app</a> <button id=\"btn-logout\" class=\"auth-btn-link\">Log out</button></div></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

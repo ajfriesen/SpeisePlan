@@ -4,6 +4,11 @@
 
 package db
 
+type AppMetum struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
 type Credential struct {
 	ID           int64  `json:"id"`
 	UserID       int64  `json:"user_id"`

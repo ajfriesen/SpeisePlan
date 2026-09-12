@@ -43,6 +43,7 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		if r.Method != http.MethodGet || isFetchPath(r.URL.Path) {
+			w.Header().Set("WWW-Authenticate", `Bearer realm="SpeisePlan"`)
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
@@ -58,8 +59,11 @@ func (a *Auth) isPublic(p string) bool {
 	return strings.HasPrefix(p, "/auth/") || strings.HasPrefix(p, "/static/")
 }
 
+// isFetchPath marks paths whose callers are code, not a browser navigating:
+// they get a 401 rather than a redirect to the login page. /api/ is included so
+// a client presenting no (or a wrong) token sees the failure instead of a 303.
 func isFetchPath(p string) bool {
-	for _, pre := range []string{"/fragments/", "/stage", "/staged", "/recipe", "/photos/"} {
+	for _, pre := range []string{"/fragments/", "/stage", "/staged", "/recipe", "/photos/", "/api/"} {
 		if strings.HasPrefix(p, pre) {
 			return true
 		}

@@ -32,6 +32,7 @@ All optional, via environment variables:
 | `SPEISEPLAN_ADDR`     | `:8080`   | Listen address.                                           |
 | `SPEISEPLAN_DATA`     | `data`    | Writable dir for `speiseplan.db` and uploaded `photos/`.  |
 | `SPEISEPLAN_PASSWORD` | *(unset)* | Shared secret: passkey bootstrap/recovery, or (without passkeys) HTTP basic auth. |
+| `SPEISEPLAN_API_TOKEN` | *(generated)* | Bearer token for the JSON API. Generated on first start if unset. |
 | `SPEISEPLAN_RP_ID`    | *(unset)* | Enable **passkeys**: the public host (no scheme/port).    |
 | `SPEISEPLAN_ORIGIN`   | *(unset)* | Allowed https origin(s), comma-separated.                 |
 | `SPEISEPLAN_RP_NAME`  | `SpeisePlan` | Passkey display name.                                  |
@@ -49,6 +50,60 @@ password, and create a passkey. After that, "Sign in with passkey" (usernameless
 the day-to-day login; the shared password (`/login` → username + password) is the
 fallback if a device is lost — then re-add a passkey and delete the old one under
 `/account`.
+
+## JSON API
+
+A small read-only API lets other software read the plan — most usefully the
+[Home Assistant integration](https://github.com/ajfriesen/ha-speiseplan-integration),
+which turns it into sensors and image entities for dashboards and e-paper displays.
+
+Authenticate with `Authorization: Bearer <token>`. The token is generated on first
+start and shown, along with this instance's ID, on **`/settings`** — a page that is
+reachable in both auth modes. Set `SPEISEPLAN_API_TOKEN` (or the add-on's `api_token`
+option) to pin your own instead.
+
+| Endpoint | Returns |
+|----------|---------|
+| `GET /api/v1/info` | `{app, version, instance_id, timezone, utc_offset_seconds, today, days}` |
+| `GET /api/v1/plan?days=N` | The planning window (`N` clamped to 1–14, default 7) |
+| `GET /api/v1/recipes/{id}/photo` | The recipe photo as image bytes |
+
+`/api/v1/plan` always returns exactly `N` day entries, empty ones included, so callers
+can index by offset:
+
+```json
+{
+  "generated_at": "2026-09-12T18:03:11+02:00",
+  "timezone": "Europe/Berlin",
+  "today": "2026-09-12",
+  "days": [
+    {"offset": 0, "date": "2026-09-12", "weekday": "Friday", "meals": [
+      {"id": 12, "recipe_id": 7, "name": "Lasagne", "minutes": 45, "tag": "pasta",
+       "day": "2026-09-12", "url": "https://example.com/lasagne",
+       "image": "/photos/7.webp?v=1757000000", "image_external": false,
+       "photo_url": "/api/v1/recipes/7/photo",
+       "updated_at": "2026-09-12T08:30:00Z"}
+    ]}
+  ],
+  "unassigned": [],
+  "meals": []
+}
+```
+
+A day can hold more than one meal — there are no breakfast/lunch/dinner slots.
+`unassigned` holds meals staged without a day yet, and `meals` is every assigned meal
+flat and ordered.
+
+`/api/v1/recipes/{id}/photo` serves locally stored and externally hosted photos alike:
+external URLs are fetched server-side (scheme allowlist, `image/*` only, 5 MB cap, 10s
+timeout), so clients never have to classify `image` themselves and the token never
+reaches a third-party host.
+
+The token only works for `GET` on `/api/` and `/photos/`; everything else still needs a
+normal login. An unset token authenticates nothing.
+
+> The instance ID lives in `speiseplan.db`. Restoring a backup with a different database
+> changes it, and Home Assistant will then treat this as a new device.
 
 ## Build & deploy
 
