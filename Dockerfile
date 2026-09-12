@@ -10,8 +10,11 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 # Build. templ output is gitignored, so generate it here; sqlc output is committed.
+# The @version suffix matters: without it the CLI resolves inside this module and
+# needs go.sum entries for its own deps, which go mod tidy prunes. Keep in sync
+# with the templ version in go.mod.
 COPY . .
-RUN go run github.com/a-h/templ/cmd/templ generate ./...
+RUN go run github.com/a-h/templ/cmd/templ@v0.3.1020 generate ./...
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/speiseplan ./cmd/speiseplan \
  && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/speiseplan-import ./cmd/import
 
