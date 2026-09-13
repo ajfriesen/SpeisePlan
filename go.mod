@@ -6,6 +6,7 @@ require (
 	github.com/a-h/templ v0.3.1020
 	github.com/creativeprojects/go-selfupdate v1.6.0
 	github.com/pressly/goose/v3 v3.27.2
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	github.com/starfederation/datastar-go v1.2.2
 	modernc.org/sqlite v1.54.0
 )

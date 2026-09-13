@@ -12,6 +12,9 @@ OPTIONS=/data/options.json
 if [ -f "$OPTIONS" ]; then
     export SPEISEPLAN_UPDATE=off
 
+    val="$(jq -r '.public_url // empty' "$OPTIONS")"
+    [ -n "$val" ] && export SPEISEPLAN_PUBLIC_URL="$val"
+
     val="$(jq -r '.timezone // empty' "$OPTIONS")"
     [ -n "$val" ] && export TZ="$val"
 fi

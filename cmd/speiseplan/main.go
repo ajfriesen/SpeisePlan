@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -25,7 +26,8 @@ import (
 )
 
 // Build-time values (see .goreleaser.yaml). Set on release:
-//   -ldflags "-X main.version=v1.2.3 -X main.defaultUpdateRepo=owner/repo"
+//
+//	-ldflags "-X main.version=v1.2.3 -X main.defaultUpdateRepo=owner/repo"
 var (
 	version           = "dev"
 	defaultUpdateRepo = "ajfriesen/SpeisePlan" // GitHub owner/repo (overridable at build/run)
@@ -43,6 +45,18 @@ func main() {
 
 	addr := env("SPEISEPLAN_ADDR", ":8080")
 	dataDir := env("SPEISEPLAN_DATA", "data")
+
+	// Where a phone can reach this SpeisePlan. Only the QR code that stands in
+	// for a missing photo needs it, so a bad value disables that rather than
+	// stopping the app: the meal plan still works without it.
+	publicURL := strings.TrimSuffix(strings.TrimSpace(os.Getenv("SPEISEPLAN_PUBLIC_URL")), "/")
+	if publicURL != "" {
+		if u, err := url.Parse(publicURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			log.Printf("SPEISEPLAN_PUBLIC_URL %q is not an http(s) URL like http://speiseplan.local:8080; "+
+				"recipes without a photo will 404 instead of returning a QR code", publicURL)
+			publicURL = ""
+		}
+	}
 
 	photoDir := filepath.Join(dataDir, "photos")
 	if err := os.MkdirAll(photoDir, 0o755); err != nil {
@@ -71,6 +85,7 @@ func main() {
 
 	srv, err := server.New(st, server.Config{
 		PhotoDir:   photoDir,
+		PublicURL:  publicURL,
 		InstanceID: instanceID,
 		Version:    version,
 	})
@@ -184,4 +199,3 @@ func maybeSelfUpdate() {
 		log.Printf("self-update: re-exec failed (%v); please restart", err)
 	}
 }
-

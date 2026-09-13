@@ -27,7 +27,7 @@ type Recipe struct {
 
 // DetailSignals builds the JSON object for the detail sheet's data-signals,
 // seeding the editable fields (rname/rmin/rtag/rsource/rmethod/ringredients).
-func DetailSignals(r Recipe, ingredients []string) string {
+func DetailSignals(r Recipe, ingredients []string, photoEdit bool) string {
 	b, _ := json.Marshal(map[string]any{
 		"rname":        r.Name,
 		"rmin":         strconv.Itoa(r.Minutes),
@@ -35,8 +35,8 @@ func DetailSignals(r Recipe, ingredients []string) string {
 		"rsource":      r.SourceURL,
 		"rmethod":      r.Method,
 		"ringredients": strings.Join(ingredients, "\n"),
-		"rphoto":       "",    // URL paste field starts empty
-		"photoEdit":    false, // whether the photo controls are shown
+		"rphoto":       "",        // URL paste field starts empty
+		"photoEdit":    photoEdit, // whether the photo controls are shown
 	})
 	return string(b)
 }
@@ -150,12 +150,12 @@ func FindDay(week []Day, key string) *Day {
 
 // iconPaths holds the inner SVG markup (lucide) for each icon we inline, keyed by name.
 var iconPaths = map[string]string{
-	"book":     `<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>`,
-	"search":   `<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>`,
-	"x":        `<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`,
-	"link":     `<path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" x2="16" y1="12" y2="12"/>`,
-	"list":     `<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>`,
-	"calendar": `<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/>`,
+	"book":         `<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>`,
+	"search":       `<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>`,
+	"x":            `<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`,
+	"link":         `<path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" x2="16" y1="12" y2="12"/>`,
+	"list":         `<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>`,
+	"calendar":     `<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/>`,
 	"plus":         `<path d="M5 12h14"/><path d="M12 5v14"/>`,
 	"arrow":        `<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>`,
 	"chevron-left": `<path d="m15 18-6-6 6-6"/>`,

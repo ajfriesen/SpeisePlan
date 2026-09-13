@@ -3,11 +3,19 @@ package view
 import "fmt"
 
 // Page is the full plan view: header, staging area, filter, library.
-templ Page(recipes []Recipe, staged []StagedMeal, week []Day) {
+//
+// sheet is normally nil and filled in later by Datastar. It is rendered up
+// front when the URL names a recipe (?recipe=), which is how the QR code that
+// stands in for a missing photo lands straight on that recipe.
+templ Page(recipes []Recipe, staged []StagedMeal, week []Day, sheet templ.Component) {
 	@Layout() {
 		@Header(week)
 		@MainPlan(recipes, staged, week)
-		<div id="sheet"></div>
+		if sheet != nil {
+			@sheet
+		} else {
+			<div id="sheet"></div>
+		}
 	}
 }
 
@@ -251,9 +259,9 @@ templ Hero(r Recipe) {
 // Detail is the slide-up recipe sheet. It is patched into the #sheet container.
 // Editable fields bind to Datastar signals seeded by DetailSignals; Save posts
 // them, back/stage close the sheet client-side.
-templ Detail(r Recipe, ingredients []string) {
+templ Detail(r Recipe, ingredients []string, photoEdit bool) {
 	<div id="sheet">
-		<div class="sheet" data-signals={ DetailSignals(r, ingredients) }>
+		<div class="sheet" data-signals={ DetailSignals(r, ingredients, photoEdit) }>
 			<div class="sheet-bar">
 				<button class="sheet-back" data-on:click="document.getElementById('sheet').replaceChildren()">
 					@templ.Raw(IconSVG("chevron-left", 20))

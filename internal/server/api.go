@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"mime"
@@ -14,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	qrcode "github.com/skip2/go-qrcode"
 
 	db "speiseplan/internal/db/gen"
 )
@@ -29,6 +32,12 @@ const (
 
 	// maxPhotoBytes caps what we will pull from an external photo host.
 	maxPhotoBytes = 5 << 20 // 5 MiB
+
+	// Pixel sizes for the stand-in QR code. The default suits a phone camera
+	// pointed at an e-paper panel; ?size= trims it for smaller screens.
+	qrDefaultSize = 512
+	qrMinSize     = 64
+	qrMaxSize     = 2048
 )
 
 // photoClient fetches externally hosted recipe photos. Kept separate from
@@ -49,7 +58,12 @@ type apiMeal struct {
 	// hides that distinction.
 	Image         string `json:"image"`
 	ImageExternal bool   `json:"image_external"`
-	PhotoURL      string `json:"photo_url"` // "" when the recipe has no photo
+	HasPhoto      bool   `json:"has_photo"`
+
+	// PhotoURL is always set: with no photo it answers with a QR code linking
+	// to the recipe, so a display never has to choose between two URLs. Check
+	// HasPhoto to tell the two apart.
+	PhotoURL string `json:"photo_url"`
 
 	UpdatedAt string `json:"updated_at"` // RFC3339 UTC; drives client-side cache busting
 }
@@ -172,7 +186,7 @@ func (s *Server) apiPhotoHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	raw := strings.TrimSpace(rec.PhotoPath)
 	if raw == "" {
-		writeAPIErr(w, http.StatusNotFound, "recipe has no photo")
+		s.servePhotoQR(w, r, rec.ID)
 		return
 	}
 	if isExternalPhoto(raw) {
@@ -180,6 +194,48 @@ func (s *Server) apiPhotoHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.serveLocalPhoto(w, r, raw)
+}
+
+// servePhotoQR answers with a QR code linking to the recipe, so a display
+// showing a meal with no photo shows something actionable: scan it and the
+// recipe opens on your phone with the photo picker already unfolded.
+//
+// It lives behind the photo URL rather than an endpoint of its own so that a
+// renderer needs no conditional — the URL always returns an image.
+func (s *Server) servePhotoQR(w http.ResponseWriter, r *http.Request, recipeID int64) {
+	if s.publicURL == "" {
+		// Nothing useful to encode: a QR holding a relative path, or an address
+		// only reachable from inside Docker, would just waste the scan.
+		writeAPIErr(w, http.StatusNotFound, "recipe has no photo (set SPEISEPLAN_PUBLIC_URL to get a QR code instead)")
+		return
+	}
+
+	size := qrDefaultSize
+	if v := r.URL.Query().Get("size"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < qrMinSize || n > qrMaxSize {
+			writeAPIErr(w, http.StatusBadRequest, "size must be an integer between "+strconv.Itoa(qrMinSize)+" and "+strconv.Itoa(qrMaxSize))
+			return
+		}
+		size = n
+	}
+
+	link := fmt.Sprintf("%s/?recipe=%d&photo=1", s.publicURL, recipeID)
+	png, err := qrcode.Encode(link, qrcode.Medium, size)
+	if err != nil {
+		log.Printf("api: qr encode %q: %v", link, err)
+		writeAPIErr(w, http.StatusInternalServerError, "could not render the QR code")
+		return
+	}
+
+	w.Header().Set("Content-Type", "image/png")
+	// Only changes when the address does, but keep it short so a corrected
+	// SPEISEPLAN_PUBLIC_URL takes effect without hunting down caches.
+	w.Header().Set("Cache-Control", "public, max-age=60")
+	w.Header().Set("Content-Length", strconv.Itoa(len(png)))
+	if _, err := w.Write(png); err != nil {
+		log.Printf("api: write qr: %v", err)
+	}
 }
 
 // serveLocalPhoto serves a photo stored under photoDir. photo_path is a URL
@@ -276,10 +332,9 @@ func apiMealFromRow(row db.ListPlanRow) apiMeal {
 	if row.Day != nil {
 		m.Day = *row.Day
 	}
-	if m.Image != "" {
-		m.ImageExternal = isExternalPhoto(m.Image)
-		m.PhotoURL = "/api/v1/recipes/" + strconv.FormatInt(row.RecipeID, 10) + "/photo"
-	}
+	m.HasPhoto = m.Image != ""
+	m.ImageExternal = m.HasPhoto && isExternalPhoto(m.Image)
+	m.PhotoURL = "/api/v1/recipes/" + strconv.FormatInt(row.RecipeID, 10) + "/photo"
 	return m
 }
 

@@ -26,6 +26,11 @@ import (
 type Config struct {
 	PhotoDir string // writable dir for uploaded photos
 
+	// PublicURL is where a phone can reach this SpeisePlan, e.g.
+	// "http://speiseplan.local:8080". Only used to build the link inside the QR
+	// code that stands in for a missing photo; empty disables that.
+	PublicURL string
+
 	// InstanceID is the stable identity API clients key on; Version is reported
 	// by /api/v1/info.
 	InstanceID string
@@ -37,6 +42,7 @@ type Server struct {
 	mux        *http.ServeMux
 	st         *store.Store
 	photoDir   string
+	publicURL  string
 	instanceID string
 	version    string
 }
@@ -46,6 +52,7 @@ func New(st *store.Store, cfg Config) (*Server, error) {
 		mux:        http.NewServeMux(),
 		st:         st,
 		photoDir:   cfg.PhotoDir,
+		publicURL:  strings.TrimSuffix(cfg.PublicURL, "/"),
 		instanceID: cfg.InstanceID,
 		version:    cfg.Version,
 	}
@@ -220,6 +227,32 @@ type recipeForm struct {
 	Ingredients string `json:"ringredients"`
 }
 
+// deepLinkSheet renders the detail sheet named by ?recipe=, or nil when the
+// query says nothing useful. A bad or unknown id is ignored rather than
+// erroring: the QR code outlives the recipe it points at, and landing on the
+// plan beats landing on a 404.
+func (s *Server) deepLinkSheet(ctx context.Context, r *http.Request) templ.Component {
+	raw := r.URL.Query().Get("recipe")
+	if raw == "" {
+		return nil
+	}
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return nil
+	}
+	rec, err := s.st.Q.GetRecipe(ctx, id)
+	if err != nil {
+		return nil
+	}
+	ings, _ := s.st.Q.ListIngredients(ctx, id)
+	texts := make([]string, len(ings))
+	for i, in := range ings {
+		texts[i] = in.Text
+	}
+	photoEdit := r.URL.Query().Get("photo") != ""
+	return view.Detail(recipeViewFromRecipe(rec), texts, photoEdit)
+}
+
 // openRecipe patches the #sheet container with the recipe detail sheet.
 func (s *Server) openRecipe(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -239,7 +272,7 @@ func (s *Server) openRecipe(w http.ResponseWriter, r *http.Request) {
 		texts[i] = in.Text
 	}
 	sse := datastar.NewSSE(w, r)
-	if html, err := renderString(ctx, view.Detail(recipeViewFromRecipe(rec), texts)); err == nil {
+	if html, err := renderString(ctx, view.Detail(recipeViewFromRecipe(rec), texts, false)); err == nil {
 		_ = sse.PatchElements(html)
 	}
 }
@@ -332,7 +365,7 @@ func (s *Server) createRecipe(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_ = sse.MarshalAndPatchSignals(map[string]any{"filter": ""})
-	if html, err := renderString(ctx, view.Detail(recipeViewFromRecipe(rec), nil)); err == nil {
+	if html, err := renderString(ctx, view.Detail(recipeViewFromRecipe(rec), nil, false)); err == nil {
 		_ = sse.PatchElements(html)
 	}
 }
@@ -358,8 +391,13 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// ?recipe=N opens that recipe straight away, and ?photo=1 unfolds its photo
+	// controls: this is where the QR code shown in place of a missing photo
+	// lands, so scanning it is one tap away from taking the picture.
+	sheet := s.deepLinkSheet(ctx, r)
+
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_ = view.Page(recipeViews(recipeRows), stagedViews(stagedRows), view.Week()).Render(ctx, w)
+	_ = view.Page(recipeViews(recipeRows), stagedViews(stagedRows), view.Week(), sheet).Render(ctx, w)
 }
 
 // stage inserts a new staged meal for the recipe, then patches the staging area

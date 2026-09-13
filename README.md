@@ -31,6 +31,7 @@ All optional, via environment variables:
 |-----------------------|-----------|-----------------------------------------------------------|
 | `SPEISEPLAN_ADDR`     | `:8080`   | Listen address.                                           |
 | `SPEISEPLAN_DATA`     | `data`    | Writable dir for `speiseplan.db` and uploaded `photos/`.  |
+| `SPEISEPLAN_PUBLIC_URL` | *(unset)* | Where a phone can reach this SpeisePlan, e.g. `http://speiseplan.local:8080`. Only used for the QR code below. |
 | `TZ`                  | *(system)* | Sets the "today" boundary for the 7-day plan and pruning. |
 
 Migrations run automatically on startup, and past-dated staged meals are pruned.
@@ -82,7 +83,23 @@ shown on **`/settings`**.
 |----------|---------|
 | `GET /api/v1/info` | `{app, version, instance_id, timezone, utc_offset_seconds, today, days}` |
 | `GET /api/v1/plan?days=N` | The planning window (`N` clamped to 1–14, default 7) |
-| `GET /api/v1/recipes/{id}/photo` | The recipe photo as image bytes |
+| `GET /api/v1/recipes/{id}/photo` | The recipe photo as image bytes, or a QR code when there is none (`?size=` in px, 64–2048, default 512) |
+
+### The QR code stands in for a missing photo
+
+A display showing tonight's meal has nothing to show when the recipe has no
+photo yet. Rather than 404, this endpoint answers with a QR code linking to that
+recipe — scan it and SpeisePlan opens on your phone at that recipe with the photo
+controls already unfolded, one tap from the camera. Upload the photo and the same
+URL starts serving it.
+
+That link has to work from a phone, so it is built from `SPEISEPLAN_PUBLIC_URL`
+(the add-on's `public_url` option) — the app cannot know its own address, and a
+Home Assistant ingress URL carries a per-session token that would be stale by the
+time anyone scanned it. With the variable unset the endpoint 404s as before.
+
+`has_photo` in the plan JSON says which of the two you are getting; `photo_url`
+is always present either way, so a renderer never needs a conditional.
 
 `/api/v1/plan` always returns exactly `N` day entries, empty ones included, so callers
 can index by offset:
@@ -97,7 +114,7 @@ can index by offset:
       {"id": 12, "recipe_id": 7, "name": "Lasagne", "minutes": 45, "tag": "pasta",
        "day": "2026-09-12", "url": "https://example.com/lasagne",
        "image": "/photos/7.webp?v=1757000000", "image_external": false,
-       "photo_url": "/api/v1/recipes/7/photo",
+       "has_photo": true, "photo_url": "/api/v1/recipes/7/photo",
        "updated_at": "2026-09-12T08:30:00Z"}
     ]}
   ],
