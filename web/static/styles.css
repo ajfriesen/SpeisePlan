@@ -69,19 +69,10 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
   background: var(--green); color: var(--paper);
   font-family: var(--mono); font-size: 13px; font-weight: 600; letter-spacing: .06em;
 }
-.auth-btn-ghost { background: none; border: 1px solid var(--hair); color: var(--ink); }
 .auth-btn-link { border: none; background: none; cursor: pointer; color: var(--red); font-family: var(--sans); font-size: 14px; }
-.auth-divider { display: flex; align-items: center; gap: 10px; color: var(--faint); font-family: var(--mono); font-size: 11px; }
-.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .auth-error { color: var(--red); font-size: 13px; min-height: 1em; text-align: center; }
 .auth-alt { text-align: center; color: var(--green-deep); font-size: 14px; text-decoration: none; margin-top: 4px; }
 .auth-row { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
-.passkey-list { display: flex; flex-direction: column; gap: 8px; }
-.passkey-item { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel); }
-.passkey-meta { display: flex; flex-direction: column; gap: 2px; }
-.passkey-label { font-size: 15px; font-weight: 500; }
-.passkey-created { font-family: var(--mono); font-size: 11px; color: var(--faint); }
-.passkey-del { border: none; background: none; cursor: pointer; color: var(--faint); display: flex; }
 .brand { display: flex; align-items: baseline; gap: 8px; }
 .wordmark { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
 .week-range { font-family: var(--mono); font-size: 10px; color: var(--faint); letter-spacing: .14em; }

@@ -3,9 +3,9 @@ package view
 import "fmt"
 
 // Page is the full plan view: header, staging area, filter, library.
-templ Page(recipes []Recipe, staged []StagedMeal, week []Day, account bool) {
+templ Page(recipes []Recipe, staged []StagedMeal, week []Day) {
 	@Layout() {
-		@Header(week, account)
+		@Header(week)
 		@MainPlan(recipes, staged, week)
 		<div id="sheet"></div>
 	}
@@ -53,7 +53,7 @@ templ WeekView(staged []StagedMeal, week []Day) {
 								}
 								<span class="week-meal-name">{ m.Recipe.Name }</span>
 								<span class="minutes">{ fmt.Sprint(m.Recipe.Minutes) }m</span>
-								<button class={ "icon-btn", templ.KV("has-detail", m.Recipe.HasDetail) } aria-label="open recipe" data-on:click={ fmt.Sprintf("@get('/recipe/%d')", m.Recipe.ID) }>@templ.Raw(BookIcon(m.Recipe.HasDetail, 15))</button>
+								<button class={ "icon-btn", templ.KV("has-detail", m.Recipe.HasDetail) } aria-label="open recipe" data-on:click={ fmt.Sprintf("@get('recipe/%d')", m.Recipe.ID) }>@templ.Raw(BookIcon(m.Recipe.HasDetail, 15))</button>
 							</div>
 						}
 					}
@@ -66,7 +66,7 @@ templ WeekView(staged []StagedMeal, week []Day) {
 	</section>
 }
 
-templ Header(week []Day, account bool) {
+templ Header(week []Day) {
 	<header class="header" data-signals:openPicker="0" data-signals:wk="0">
 		<div class="header-row">
 			<div class="brand">
@@ -77,13 +77,10 @@ templ Header(week []Day, account bool) {
 			</div>
 			<div class="header-actions">
 				<div class="toggle">
-					<button class="toggle-btn" data-class="{active: $wk == 0}" data-on:click="$wk = 0; @get('/fragments/plan')" aria-label="plan">@templ.Raw(IconSVG("list", 15))</button>
-					<button class="toggle-btn" data-class="{active: $wk == 1}" data-on:click="$wk = 1; @get('/fragments/week')" aria-label="week">@templ.Raw(IconSVG("calendar", 15))</button>
+					<button class="toggle-btn" data-class="{active: $wk == 0}" data-on:click="$wk = 0; @get('fragments/plan')" aria-label="plan">@templ.Raw(IconSVG("list", 15))</button>
+					<button class="toggle-btn" data-class="{active: $wk == 1}" data-on:click="$wk = 1; @get('fragments/week')" aria-label="week">@templ.Raw(IconSVG("calendar", 15))</button>
 				</div>
-				<a class="account-link" href="/settings" aria-label="settings">@templ.Raw(IconSVG("settings", 16))</a>
-				if account {
-					<a class="account-link" href="/account" aria-label="account">@templ.Raw(IconSVG("user", 16))</a>
-				}
+				<a class="account-link" href="settings" aria-label="settings">@templ.Raw(IconSVG("settings", 16))</a>
 			</div>
 		</div>
 	</header>
@@ -122,8 +119,8 @@ templ StagedRow(s StagedMeal, week []Day, staged []StagedMeal) {
 				}
 				<span class="row-name">{ s.Recipe.Name }</span>
 				@DayChip(FindDay(week, s.Day), s.ID)
-				<button class={ "icon-btn", templ.KV("has-detail", s.Recipe.HasDetail) } aria-label="open recipe" data-on:click={ fmt.Sprintf("evt.stopPropagation(); @get('/recipe/%d')", s.Recipe.ID) }>@templ.Raw(BookIcon(s.Recipe.HasDetail, 16))</button>
-				<button class="icon-btn" aria-label="remove" data-on:click={ fmt.Sprintf("evt.stopPropagation(); @delete('/staged/%d')", s.ID) }>@templ.Raw(IconSVG("x", 16))</button>
+				<button class={ "icon-btn", templ.KV("has-detail", s.Recipe.HasDetail) } aria-label="open recipe" data-on:click={ fmt.Sprintf("evt.stopPropagation(); @get('recipe/%d')", s.Recipe.ID) }>@templ.Raw(BookIcon(s.Recipe.HasDetail, 16))</button>
+				<button class="icon-btn" aria-label="remove" data-on:click={ fmt.Sprintf("evt.stopPropagation(); @delete('staged/%d')", s.ID) }>@templ.Raw(IconSVG("x", 16))</button>
 			</div>
 		</div>
 		@DayPicker(s.ID, week, s.Day, staged)
@@ -149,7 +146,7 @@ templ DayPicker(id int, week []Day, currentDay string, staged []StagedMeal) {
 			{{ n := len(mealsForDay(staged, w.Key)) }}
 			<button
 				class={ "day-cell", templ.KV("day-cell-sel", w.Key == currentDay), templ.KV("day-cell-busy", n > 0) }
-				data-on:click={ fmt.Sprintf("@post('/staged/%d/day/%s')", id, w.Key) }
+				data-on:click={ fmt.Sprintf("@post('staged/%d/day/%s')", id, w.Key) }
 			>
 				<div>{ w.DOW }</div>
 				<div class="day-cell-date">{ fmt.Sprint(w.Date) }</div>
@@ -178,7 +175,7 @@ templ Filter() {
 
 templ Library(recipes []Recipe) {
 	<section class="library" id="library">
-		<button class="add-recipe" data-show="$filter != ''" data-on:click="@post('/recipe')">
+		<button class="add-recipe" data-show="$filter != ''" data-on:click="@post('recipe')">
 			@templ.Raw(IconSVG("plus", 17))
 			<span>Add “<span data-text="$filter"></span>” as a new recipe</span>
 		</button>
@@ -190,7 +187,7 @@ templ Library(recipes []Recipe) {
 
 templ RecipeRow(r Recipe) {
 	<div class="row library-row" id={ fmt.Sprintf("recipe-%d", r.ID) } data-show={ FilterShow(r.Searchable) }>
-		<div class="row-inner" data-on:click={ fmt.Sprintf("@post('/stage/%d')", r.ID) }>
+		<div class="row-inner" data-on:click={ fmt.Sprintf("@post('stage/%d')", r.ID) }>
 			@Bullet(r.StagedCount > 0)
 			if r.PhotoPath != "" {
 				@templ.Raw(ThumbHTML(r, 28))
@@ -203,7 +200,7 @@ templ RecipeRow(r Recipe) {
 				<span class="badge">×{ fmt.Sprint(r.StagedCount) }</span>
 			}
 			<span class="minutes">{ fmt.Sprint(r.Minutes) }m</span>
-			<button class={ "book-btn", templ.KV("has-detail", r.HasDetail) } aria-label="open recipe" data-on:click={ fmt.Sprintf("evt.stopPropagation(); @get('/recipe/%d')", r.ID) }>@templ.Raw(BookIcon(r.HasDetail, 15))</button>
+			<button class={ "book-btn", templ.KV("has-detail", r.HasDetail) } aria-label="open recipe" data-on:click={ fmt.Sprintf("evt.stopPropagation(); @get('recipe/%d')", r.ID) }>@templ.Raw(BookIcon(r.HasDetail, 15))</button>
 		</div>
 	</div>
 }
@@ -223,7 +220,7 @@ templ Hero(r Recipe) {
 	<div id="hero-region">
 		if r.PhotoPath != "" {
 			<div class="hero">
-				<img src={ r.PhotoPath } alt=""/>
+				<img src={ PhotoSrc(r.PhotoPath) } alt=""/>
 				<button class="hero-replace" data-on:click="$photoEdit = !$photoEdit">
 					@templ.Raw(IconSVG("image", 13))
 					<span>replace</span>
@@ -238,13 +235,13 @@ templ Hero(r Recipe) {
 		<div class="photo-controls" data-show="$photoEdit">
 			<div class="photo-url">
 				<input data-bind="rphoto" placeholder="Paste image URL…" aria-label="image url"/>
-				<button data-on:click={ fmt.Sprintf("@post('/recipe/%d/photo')", r.ID) }>Set</button>
+				<button data-on:click={ fmt.Sprintf("@post('recipe/%d/photo')", r.ID) }>Set</button>
 			</div>
 			<form class="photo-upload">
 				<label>
 					@templ.Raw(IconSVG("image", 14))
 					<span>Upload a photo</span>
-					<input type="file" name="photo" accept="image/*" data-on:change={ fmt.Sprintf("@post('/recipe/%d/photo', {contentType: 'form'})", r.ID) }/>
+					<input type="file" name="photo" accept="image/*" data-on:change={ fmt.Sprintf("@post('recipe/%d/photo', {contentType: 'form'})", r.ID) }/>
 				</label>
 			</form>
 		</div>
@@ -263,8 +260,8 @@ templ Detail(r Recipe, ingredients []string) {
 					<span>Recipes</span>
 				</button>
 				<div class="sheet-actions">
-					<button class="sheet-save" data-on:click={ fmt.Sprintf("@post('/recipe/%d')", r.ID) }>Save</button>
-					<button class="sheet-stage" data-on:click={ fmt.Sprintf("@post('/stage/%d'); document.getElementById('sheet').replaceChildren()", r.ID) }>
+					<button class="sheet-save" data-on:click={ fmt.Sprintf("@post('recipe/%d')", r.ID) }>Save</button>
+					<button class="sheet-stage" data-on:click={ fmt.Sprintf("@post('stage/%d'); document.getElementById('sheet').replaceChildren()", r.ID) }>
 						<span>STAGE</span>
 						@templ.Raw(IconSVG("arrow", 14))
 					</button>

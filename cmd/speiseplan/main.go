@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
-	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -44,7 +43,6 @@ func main() {
 
 	addr := env("SPEISEPLAN_ADDR", ":8080")
 	dataDir := env("SPEISEPLAN_DATA", "data")
-	password := os.Getenv("SPEISEPLAN_PASSWORD") // optional shared password (HTTP basic auth)
 
 	photoDir := filepath.Join(dataDir, "photos")
 	if err := os.MkdirAll(photoDir, 0o755); err != nil {
@@ -57,12 +55,9 @@ func main() {
 	}
 	defer st.Close()
 
-	// Prune past staged meals + expired sessions on startup.
+	// Prune past staged meals on startup.
 	if err := st.Q.PrunePastStaged(context.Background()); err != nil {
 		log.Printf("prune staged on startup: %v", err)
-	}
-	if err := st.Q.DeleteExpiredSessions(context.Background()); err != nil {
-		log.Printf("prune sessions on startup: %v", err)
 	}
 
 	// Stable identity for API clients: the Home Assistant integration keys its
@@ -74,28 +69,10 @@ func main() {
 		log.Fatalf("instance id: %v", err)
 	}
 
-	// The API token is generated on first boot so the API works out of the box;
-	// SPEISEPLAN_API_TOKEN overrides it and is never written to the database.
-	apiToken := os.Getenv("SPEISEPLAN_API_TOKEN")
-	if apiToken == "" {
-		apiToken, err = getOrCreateMeta(context.Background(), st, "api_token", func() string {
-			return base64.RawURLEncoding.EncodeToString(randBytes(32))
-		})
-		if err != nil {
-			log.Fatalf("api token: %v", err)
-		}
-	}
-
 	srv, err := server.New(st, server.Config{
-		PhotoDir:        photoDir,
-		Password:        password,
-		RPID:            os.Getenv("SPEISEPLAN_RP_ID"),
-		RPOrigins:       splitCSV(os.Getenv("SPEISEPLAN_ORIGIN")),
-		RPName:          env("SPEISEPLAN_RP_NAME", "SpeisePlan"),
-		InsecureCookies: os.Getenv("SPEISEPLAN_INSECURE_COOKIES") != "",
-		APIToken:        apiToken,
-		InstanceID:      instanceID,
-		Version:         version,
+		PhotoDir:   photoDir,
+		InstanceID: instanceID,
+		Version:    version,
 	})
 	if err != nil {
 		log.Fatalf("server: %v", err)
@@ -208,13 +185,3 @@ func maybeSelfUpdate() {
 	}
 }
 
-// splitCSV splits a comma-separated env value into trimmed, non-empty parts.
-func splitCSV(s string) []string {
-	var out []string
-	for _, p := range strings.Split(s, ",") {
-		if p = strings.TrimSpace(p); p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
-}

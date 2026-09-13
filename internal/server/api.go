@@ -19,8 +19,9 @@ import (
 )
 
 // Read-only JSON API for machine clients (the Home Assistant integration).
-// Everything here is authenticated by the bearer token in bearerOK, or by the
-// normal browser auth when no token is configured.
+// Unauthenticated, like the rest of the app. The paths it hands back stay
+// root-anchored on purpose: its callers reach the app directly rather than
+// through a Home Assistant ingress prefix.
 
 const (
 	apiDefaultDays = 7

@@ -166,20 +166,6 @@ var iconPaths = map[string]string{
 	"settings":     `<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>`,
 }
 
-// Passkey is a registered credential shown on the account page.
-type Passkey struct {
-	ID      int
-	Label   string
-	Created string
-}
-
-func passkeyLabel(label string) string {
-	if label == "" {
-		return "Passkey"
-	}
-	return label
-}
-
 // BookIcon returns the open-recipe glyph: a filled-in book when the recipe has
 // content, or a "book +" hint when it's still empty.
 func BookIcon(hasDetail bool, size int) string {
@@ -204,7 +190,7 @@ func IconSVG(name string, size int) string {
 func ThumbHTML(r Recipe, size int) string {
 	if r.PhotoPath != "" {
 		return fmt.Sprintf(`<img class="thumb" src="%s" alt="" style="width:%dpx;height:%dpx">`,
-			html.EscapeString(r.PhotoPath), size, size)
+			html.EscapeString(PhotoSrc(r.PhotoPath)), size, size)
 	}
 	return fmt.Sprintf(`<span class="thumb" style="width:%dpx;height:%dpx;background:%s"></span>`,
 		size, size, r.Grad)

@@ -1,28 +1,40 @@
 package view
 
-// Settings shows the values a machine client (the Home Assistant integration)
-// needs to connect. It reuses AuthLayout so it is reachable in password-only
-// mode too, where /account does not exist.
-templ Settings(instanceID, apiToken, version string) {
-	@AuthLayout("Settings") {
+// SettingsLayout is the standalone shell for the settings page: no Datastar, no
+// gestures. Like Layout, every URL is relative and resolves against <base> so
+// the page survives a Home Assistant ingress prefix.
+templ SettingsLayout(title string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<base href={ BasePath(ctx) }/>
+			<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+			<title>{ title } · SpeisePlan</title>
+			<meta name="theme-color" content="#F3F1EA"/>
+			<link rel="manifest" href="static/manifest.json"/>
+			<link rel="apple-touch-icon" href="static/icons/icon-180.png"/>
+			<link rel="stylesheet" href="static/fonts.css"/>
+			<link rel="stylesheet" href="static/styles.css"/>
+		</head>
+		<body>
+			<div class="auth-wrap">
+				{ children... }
+			</div>
+		</body>
+	</html>
+}
+
+// Settings shows the values the Home Assistant integration asks for.
+templ Settings(instanceID, version string) {
+	@SettingsLayout("Settings") {
 		<div class="auth-card">
 			<div class="auth-title">Settings</div>
 			<p class="auth-sub">
-				Connect the Home Assistant integration with the values below. Anyone
-				holding the API token can read your meal plan and recipe photos.
+				Point the Home Assistant integration at this SpeisePlan. It needs no
+				credentials: the JSON API under <code>/api/v1</code> answers any request,
+				so keep this instance on a network you trust.
 			</p>
-			<div class="setting">
-				<div class="setting-label">API token</div>
-				<div class="setting-value" id="api-token" data-secret={ apiToken }>••••••••••••••••</div>
-				<div class="setting-actions">
-					<button class="auth-btn auth-btn-ghost" id="btn-reveal">Reveal</button>
-					<button class="auth-btn auth-btn-ghost" id="btn-copy">Copy</button>
-				</div>
-				<p class="setting-hint">
-					Set <code>SPEISEPLAN_API_TOKEN</code> (or the add-on's <code>api_token</code>
-					option) to choose your own. Leave it unset and this generated one is used.
-				</p>
-			</div>
 			<div class="setting">
 				<div class="setting-label">Instance ID</div>
 				<div class="setting-value">{ instanceID }</div>
@@ -36,8 +48,7 @@ templ Settings(instanceID, apiToken, version string) {
 				<div class="setting-label">Version</div>
 				<div class="setting-value">{ version }</div>
 			</div>
-			<a class="auth-alt" href="/">Back to app</a>
+			<a class="auth-alt" href=".">Back to app</a>
 		</div>
-		<script src="/static/settings.js" defer></script>
 	}
 }

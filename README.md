@@ -31,25 +31,42 @@ All optional, via environment variables:
 |-----------------------|-----------|-----------------------------------------------------------|
 | `SPEISEPLAN_ADDR`     | `:8080`   | Listen address.                                           |
 | `SPEISEPLAN_DATA`     | `data`    | Writable dir for `speiseplan.db` and uploaded `photos/`.  |
-| `SPEISEPLAN_PASSWORD` | *(unset)* | Shared secret: passkey bootstrap/recovery, or (without passkeys) HTTP basic auth. |
-| `SPEISEPLAN_API_TOKEN` | *(generated)* | Bearer token for the JSON API. Generated on first start if unset. |
-| `SPEISEPLAN_RP_ID`    | *(unset)* | Enable **passkeys**: the public host (no scheme/port).    |
-| `SPEISEPLAN_ORIGIN`   | *(unset)* | Allowed https origin(s), comma-separated.                 |
-| `SPEISEPLAN_RP_NAME`  | `SpeisePlan` | Passkey display name.                                  |
-| `SPEISEPLAN_INSECURE_COOKIES` | *(unset)* | Drop the `Secure` cookie flag (local http testing only). |
+| `TZ`                  | *(system)* | Sets the "today" boundary for the 7-day plan and pruning. |
 
-Migrations run automatically on startup; past-dated staged meals and expired
-sessions are pruned.
+Migrations run automatically on startup, and past-dated staged meals are pruned.
 
-### Login (passkeys)
+### There is no login
 
-Set `SPEISEPLAN_RP_ID` + `SPEISEPLAN_ORIGIN` + `SPEISEPLAN_PASSWORD` to require login.
-WebAuthn needs HTTPS, so terminate TLS at your reverse proxy for that host and point
-`RP_ID`/`ORIGIN` at it. First visit `/setup`: pick a username, enter the shared
-password, and create a passkey. After that, "Sign in with passkey" (usernameless) is
-the day-to-day login; the shared password (`/login` → username + password) is the
-fallback if a device is lost — then re-add a passkey and delete the old one under
-`/account`.
+SpeisePlan authenticates nobody. Anyone who can reach it can read and change the
+plan, and the JSON API answers any request. That is deliberate: it is built to
+run as a Home Assistant add-on behind [ingress](#home-assistant-ingress), where
+Home Assistant does the authenticating and the add-on publishes no port at all.
+
+Anywhere else, treat it like any other unauthenticated service: keep it on a
+trusted network or a tailnet, or put a reverse proxy in front and add basic auth
+there.
+
+### Home Assistant ingress
+
+SpeisePlan works both at the root of a host and under a path prefix, with no
+configuration. Home Assistant serves add-ons from
+`/api/hassio_ingress/<token>/`, strips that prefix before the request arrives,
+and passes it back in an `X-Ingress-Path` header; SpeisePlan reflects it into a
+`<base href>` and emits every URL relative to it, so assets, links, photos and
+Datastar's own fetches all land in the right place. The token changes per
+session, which is why this is read per request rather than configured.
+
+The JSON API is the exception: it keeps emitting root-anchored paths, because
+its consumer talks to the app directly rather than through ingress.
+
+#### Upgrading from 1.x
+
+Passkeys, the shared `SPEISEPLAN_PASSWORD` and the JSON API's bearer token are
+all gone; `SPEISEPLAN_RP_ID`, `SPEISEPLAN_ORIGIN`, `SPEISEPLAN_RP_NAME`,
+`SPEISEPLAN_INSECURE_COOKIES` and `SPEISEPLAN_API_TOKEN` are no longer read. The
+migration drops the accounts, passkeys and sessions tables; recipes, photos and
+plans are untouched. As an add-on, SpeisePlan now appears in the Home Assistant
+sidebar instead of on `http://<host>:8080` — the port is no longer published.
 
 ## JSON API
 
@@ -57,10 +74,9 @@ A small read-only API lets other software read the plan — most usefully the
 [Home Assistant integration](https://github.com/ajfriesen/ha-speiseplan-integration),
 which turns it into sensors and image entities for dashboards and e-paper displays.
 
-Authenticate with `Authorization: Bearer <token>`. The token is generated on first
-start and shown, along with this instance's ID, on **`/settings`** — a page that is
-reachable in both auth modes. Set `SPEISEPLAN_API_TOKEN` (or the add-on's `api_token`
-option) to pin your own instead.
+The API needs no credentials — it answers any request, so keep this instance on a
+network you trust. This instance.s ID, which Home Assistant keys its device on, is
+shown on **`/settings`**.
 
 | Endpoint | Returns |
 |----------|---------|
@@ -99,8 +115,7 @@ external URLs are fetched server-side (scheme allowlist, `image/*` only, 5 MB ca
 timeout), so clients never have to classify `image` themselves and the token never
 reaches a third-party host.
 
-The token only works for `GET` on `/api/` and `/photos/`; everything else still needs a
-normal login. An unset token authenticates nothing.
+The API is read-only: it exposes no way to change the plan.
 
 > The instance ID lives in `speiseplan.db`. Restoring a backup with a different database
 > changes it, and Home Assistant will then treat this as a new device.
@@ -119,7 +134,7 @@ CGO_ENABLED=0 go build -o speiseplan ./cmd/speiseplan
 Copy `speiseplan` to an always-on machine (home server / mini PC) and run it:
 
 ```sh
-SPEISEPLAN_DATA=/var/lib/speiseplan SPEISEPLAN_PASSWORD=ourhousehold ./speiseplan
+SPEISEPLAN_DATA=/var/lib/speiseplan ./speiseplan
 ```
 
 It responds to `SIGINT`/`SIGTERM` with a graceful shutdown. `speiseplan version`
@@ -172,7 +187,7 @@ sudo install -o speiseplan -g speiseplan -m 0755 speiseplan /var/lib/speiseplan/
 # 3. config (root-owned secret); start from example.env, drop the Docker-only
 #    keys (SPEISEPLAN_PORT / PUID / PGID). SPEISEPLAN_DATA is set by the unit.
 sudo install -m 0600 example.env /etc/speiseplan.env
-sudo editor /etc/speiseplan.env        # set PASSWORD, RP_ID/ORIGIN, UPDATE_REPO, TZ…
+sudo editor /etc/speiseplan.env        # set USERS, UPDATE_REPO, TZ…
 
 # 4. unit + start
 sudo cp deploy/speiseplan.service /etc/systemd/system/
@@ -189,7 +204,7 @@ Put it behind your TLS-terminating reverse proxy (proxy → `127.0.0.1:8080`); s
 ### Docker
 
 ```sh
-cp example.env .env       # edit TZ / SPEISEPLAN_PASSWORD / PUID+PGID
+cp example.env .env       # edit TZ / PUID+PGID
 mkdir -p data             # bind-mounted at /data, owned by your user
 docker compose build
 docker compose up -d      # serves on http://<host>:${SPEISEPLAN_PORT}
@@ -212,8 +227,8 @@ needs to be reachable. Simplest path:
 4. **Add to Home Screen** — the web app manifest + icons make it launch
    full-screen like a native app.
 
-No public internet exposure required. Set `SPEISEPLAN_PASSWORD` for a shared
-password if you want a little extra protection.
+No public internet exposure required. SpeisePlan has no login of its own, so
+everyone on the tailnet can use it — which is usually the point.
 
 ## Import from Mealie
 

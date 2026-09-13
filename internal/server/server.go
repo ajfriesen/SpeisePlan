@@ -2,15 +2,12 @@ package server
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
 	"fmt"
 	"io"
 	"io/fs"
 	"log"
 	"net/http"
 	"os"
-	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -19,7 +16,6 @@ import (
 	"github.com/a-h/templ"
 	"github.com/starfederation/datastar-go/datastar"
 
-	"speiseplan/internal/auth"
 	db "speiseplan/internal/db/gen"
 	"speiseplan/internal/store"
 	"speiseplan/internal/view"
@@ -29,18 +25,9 @@ import (
 // Config holds runtime options for the server.
 type Config struct {
 	PhotoDir string // writable dir for uploaded photos
-	Password string // shared secret: basic-auth fallback, or passkey bootstrap/recovery
 
-	// Passkeys are enabled when RPID is set (HTTPS terminated by a reverse proxy).
-	RPID            string
-	RPOrigins       []string
-	RPName          string
-	InsecureCookies bool
-
-	// Machine-client access (the Home Assistant integration). APIToken
-	// authenticates read-only GETs under /api/ and /photos/; InstanceID is the
-	// stable identity clients key on. Version is reported by /api/v1/info.
-	APIToken   string
+	// InstanceID is the stable identity API clients key on; Version is reported
+	// by /api/v1/info.
 	InstanceID string
 	Version    string
 }
@@ -50,12 +37,8 @@ type Server struct {
 	mux        *http.ServeMux
 	st         *store.Store
 	photoDir   string
-	password   string
-	apiToken   string
 	instanceID string
 	version    string
-	auth       *auth.Auth   // nil when passkeys are disabled
-	handler    http.Handler // mux, optionally wrapped by the auth middleware
 }
 
 func New(st *store.Store, cfg Config) (*Server, error) {
@@ -63,81 +46,17 @@ func New(st *store.Store, cfg Config) (*Server, error) {
 		mux:        http.NewServeMux(),
 		st:         st,
 		photoDir:   cfg.PhotoDir,
-		password:   cfg.Password,
-		apiToken:   cfg.APIToken,
 		instanceID: cfg.InstanceID,
 		version:    cfg.Version,
 	}
-	if cfg.RPID != "" {
-		a, err := auth.New(st, auth.Config{
-			RPID:          cfg.RPID,
-			RPOrigins:     cfg.RPOrigins,
-			RPName:        cfg.RPName,
-			Password:      cfg.Password,
-			SecureCookies: !cfg.InsecureCookies,
-		})
-		if err != nil {
-			return nil, err
-		}
-		s.auth = a
-	}
 	s.routes()
-	if s.auth != nil {
-		s.handler = s.auth.Middleware(s.mux)
-	} else {
-		s.handler = s.mux
-	}
 	return s, nil
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	// A valid API token satisfies auth on its own, in either mode. bearerOK
-	// already restricts method and path, so going straight to the mux (past both
-	// the basic-auth fallback and the passkey middleware) widens nothing.
-	if s.bearerOK(r) {
-		s.mux.ServeHTTP(w, r)
-		return
-	}
-	// Legacy basic-auth only applies when passkeys are disabled.
-	if s.auth == nil && s.password != "" && !s.authOK(r) {
-		w.Header().Set("WWW-Authenticate", `Basic realm="SpeisePlan"`)
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
-	s.handler.ServeHTTP(w, r)
-}
-
-// authOK accepts any username with the configured shared password.
-func (s *Server) authOK(r *http.Request) bool {
-	_, pass, ok := r.BasicAuth()
-	return ok && subtle.ConstantTimeCompare([]byte(pass), []byte(s.password)) == 1
-}
-
-// bearerOK reports whether the request carries the API token and targets a
-// read-only endpoint the token is allowed to reach.
-func (s *Server) bearerOK(r *http.Request) bool {
-	// An unset token must never authenticate: comparing "" to "" succeeds, so
-	// without this guard a blank `Authorization: Bearer ` would let anyone read
-	// the plan on an otherwise password-protected instance.
-	if s.apiToken == "" {
-		return false
-	}
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		return false
-	}
-	// Check the normalised path, so "/api/../stage/1" can't slip through a
-	// prefix test that ServeMux later resolves somewhere else entirely.
-	p := path.Clean(r.URL.Path)
-	if !strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/photos/") {
-		return false
-	}
-	tok, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok {
-		return false
-	}
-	// Compare digests so the comparison can't leak the token's length.
-	want, got := sha256.Sum256([]byte(s.apiToken)), sha256.Sum256([]byte(tok))
-	return subtle.ConstantTimeCompare(want[:], got[:]) == 1
+	// SpeisePlan authenticates nobody: behind Home Assistant ingress that is
+	// Home Assistant's job, and anywhere else it belongs to a reverse proxy.
+	s.mux.ServeHTTP(w, view.WithBasePath(r))
 }
 
 func (s *Server) routes() {
@@ -164,8 +83,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /fragments/week", s.fragWeek)
 
 	// Uploaded photos, served from the writable dir on disk. noDirListing keeps
-	// http.FileServer from enumerating the directory, which the API token would
-	// otherwise reach.
+	// http.FileServer from rendering an index of every uploaded photo.
 	s.mux.Handle("GET /photos/", noDirListing(http.StripPrefix("/photos/", http.FileServer(http.Dir(s.photoDir)))))
 
 	// Read-only JSON API for machine clients (see api.go).
@@ -173,17 +91,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/plan", s.apiPlanHandler)
 	s.mux.HandleFunc("GET /api/v1/recipes/{id}/photo", s.apiPhotoHandler)
 
-	// Settings: always available, so the API token is reachable in both auth
-	// modes (unlike /account, which only exists with passkeys on).
+	// Shows this instance's id and version, for setting up the integration.
 	s.mux.HandleFunc("GET /settings", s.settings)
-
-	// Auth: API endpoints + login/setup/account pages.
-	if s.auth != nil {
-		s.auth.Routes(s.mux)
-		s.mux.HandleFunc("GET /login", s.login)
-		s.mux.HandleFunc("GET /setup", s.setup)
-		s.mux.HandleFunc("GET /account", s.account)
-	}
 }
 
 // noDirListing turns a request for a directory into a 404 rather than letting
@@ -450,7 +359,7 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_ = view.Page(recipeViews(recipeRows), stagedViews(stagedRows), view.Week(), s.auth != nil).Render(ctx, w)
+	_ = view.Page(recipeViews(recipeRows), stagedViews(stagedRows), view.Week()).Render(ctx, w)
 }
 
 // stage inserts a new staged meal for the recipe, then patches the staging area

@@ -12,12 +12,6 @@ OPTIONS=/data/options.json
 if [ -f "$OPTIONS" ]; then
     export SPEISEPLAN_UPDATE=off
 
-    val="$(jq -r '.password // empty' "$OPTIONS")"
-    [ -n "$val" ] && export SPEISEPLAN_PASSWORD="$val"
-
-    val="$(jq -r '.api_token // empty' "$OPTIONS")"
-    [ -n "$val" ] && export SPEISEPLAN_API_TOKEN="$val"
-
     val="$(jq -r '.timezone // empty' "$OPTIONS")"
     [ -n "$val" ] && export TZ="$val"
 fi

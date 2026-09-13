@@ -13,7 +13,7 @@
 /recipes/
 /mealie-export.zip
 
-# local deployment config (may hold SPEISEPLAN_PASSWORD)
+# local deployment config
 /.env
 
 # go

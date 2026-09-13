@@ -1,23 +1,31 @@
 package view
 
+// Layout is the app shell.
+//
+// Every URL below is relative, and <base> is what they resolve against. That is
+// what lets the same build serve from the root and from under a Home Assistant
+// ingress prefix: BasePath reads the prefix from the request (see basepath.go),
+// and the browser rewrites assets, links and Datastar's fetches to match —
+// Datastar resolves its action URLs with new URL(path, document.baseURI).
 templ Layout() {
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
 			<meta charset="utf-8"/>
+			<base href={ BasePath(ctx) }/>
 			<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"/>
 			<title>SpeisePlan</title>
 			<meta name="theme-color" content="#F3F1EA"/>
 			<meta name="apple-mobile-web-app-capable" content="yes"/>
 			<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
 			<meta name="apple-mobile-web-app-title" content="SpeisePlan"/>
-			<link rel="manifest" href="/static/manifest.json"/>
-			<link rel="apple-touch-icon" href="/static/icons/icon-180.png"/>
-			<link rel="icon" type="image/png" href="/static/icons/icon-192.png"/>
-			<link rel="stylesheet" href="/static/fonts.css"/>
-			<link rel="stylesheet" href="/static/styles.css"/>
-			<script type="module" src="/static/datastar.js"></script>
-			<script src="/static/gestures.js" defer></script>
+			<link rel="manifest" href="static/manifest.json"/>
+			<link rel="apple-touch-icon" href="static/icons/icon-180.png"/>
+			<link rel="icon" type="image/png" href="static/icons/icon-192.png"/>
+			<link rel="stylesheet" href="static/fonts.css"/>
+			<link rel="stylesheet" href="static/styles.css"/>
+			<script type="module" src="static/datastar.js"></script>
+			<script src="static/gestures.js" defer></script>
 		</head>
 		<body>
 			<div class="frame">
