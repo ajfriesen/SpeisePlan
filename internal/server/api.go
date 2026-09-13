@@ -45,8 +45,8 @@ type apiMeal struct {
 	URL      string `json:"url"` // recipes.source_url, "" when unknown
 
 	// Image is the raw stored photo_path: either an app-relative path or an
-	// external URL. Clients should fetch PhotoURL instead — it is a single
-	// authenticated endpoint that hides that distinction.
+	// external URL. Clients should fetch PhotoURL instead — one endpoint that
+	// hides that distinction.
 	Image         string `json:"image"`
 	ImageExternal bool   `json:"image_external"`
 	PhotoURL      string `json:"photo_url"` // "" when the recipe has no photo
@@ -156,9 +156,9 @@ func (s *Server) apiPlanHandler(w http.ResponseWriter, r *http.Request) {
 	writeAPIJSON(w, http.StatusOK, plan)
 }
 
-// apiPhotoHandler serves a recipe photo from one authenticated URL, whether it
-// lives on disk or on an external host. Doing the external fetch here keeps the
-// API token off third-party hosts and keeps clients out of URL classification.
+// apiPhotoHandler serves a recipe photo from one URL, whether it lives on disk
+// or on an external host. Doing the external fetch here keeps clients out of URL
+// classification — a renderer can point at this and not care which kind it is.
 func (s *Server) apiPhotoHandler(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
