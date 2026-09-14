@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/a-h/templ"
@@ -24,6 +25,7 @@ import (
 
 // Config holds runtime options for the server.
 type Config struct {
+	DataDir  string // writable dir holding the database; also where backups are built
 	PhotoDir string // writable dir for uploaded photos
 
 	// PublicURL is where a phone can reach this SpeisePlan, e.g.
@@ -31,30 +33,35 @@ type Config struct {
 	// code that stands in for a missing photo; empty disables that.
 	PublicURL string
 
-	// InstanceID is the stable identity API clients key on; Version is reported
-	// by /api/v1/info.
-	InstanceID string
-	Version    string
+	// Version is reported by /api/v1/info and written into backups.
+	Version string
 }
 
 // Server wires routing and holds shared dependencies.
+//
+// The instance id is deliberately absent: it lives in the database, where a
+// restore can replace it, so handlers read it from the store per request rather
+// than caching a value that a restore would make stale.
 type Server struct {
-	mux        *http.ServeMux
-	st         *store.Store
-	photoDir   string
-	publicURL  string
-	instanceID string
-	version    string
+	mux       *http.ServeMux
+	st        *store.Store
+	dataDir   string
+	photoDir  string
+	publicURL string
+	version   string
+
+	// restoring serialises restores; see restoreBackup.
+	restoring sync.Mutex
 }
 
 func New(st *store.Store, cfg Config) (*Server, error) {
 	s := &Server{
-		mux:        http.NewServeMux(),
-		st:         st,
-		photoDir:   cfg.PhotoDir,
-		publicURL:  strings.TrimSuffix(cfg.PublicURL, "/"),
-		instanceID: cfg.InstanceID,
-		version:    cfg.Version,
+		mux:       http.NewServeMux(),
+		st:        st,
+		dataDir:   cfg.DataDir,
+		photoDir:  cfg.PhotoDir,
+		publicURL: strings.TrimSuffix(cfg.PublicURL, "/"),
+		version:   cfg.Version,
 	}
 	s.routes()
 	return s, nil
@@ -100,6 +107,10 @@ func (s *Server) routes() {
 
 	// Shows this instance's id and version, for setting up the integration.
 	s.mux.HandleFunc("GET /settings", s.settings)
+
+	// Whole-instance backup and restore (see backup.go).
+	s.mux.HandleFunc("GET /backup", s.downloadBackup)
+	s.mux.HandleFunc("POST /restore", s.restoreBackup)
 }
 
 // noDirListing turns a request for a directory into a 404 rather than letting

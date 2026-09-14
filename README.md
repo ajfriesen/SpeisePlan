@@ -134,8 +134,43 @@ reaches a third-party host.
 
 The API is read-only: it exposes no way to change the plan.
 
-> The instance ID lives in `speiseplan.db`. Restoring a backup with a different database
-> changes it, and Home Assistant will then treat this as a new device.
+> The instance ID lives in `speiseplan.db`, and a [backup](#backup-and-restore) carries it
+> along — restore one and Home Assistant keeps talking to the same device. Point it at a
+> database that never belonged to this instance (a hand-copied file, a fresh install) and
+> the ID differs, so Home Assistant treats it as a new device.
+
+## Backup and restore
+
+**Settings → Backup** hands you one zip holding everything that lives outside the binary:
+the database and every uploaded photo, plus a `backup.json` naming the version, schema and
+instance ID it came from. The database inside is written with `VACUUM INTO`, so it is a
+consistent snapshot with the write-ahead log already folded in — safe to take while the
+plan is in use, and complete in a way that copying `speiseplan.db` out from under a running
+SpeisePlan is not.
+
+**Settings → Restore** takes one back. It replaces everything: recipes, ingredients, the
+planned week, the photos and the instance ID. There is no merge, and nothing that was here
+before survives — hence the typed confirmation. A backup from an older SpeisePlan is
+migrated on the way in, so a 1.x archive restores onto 2.x without any manual step; one
+from a *newer* SpeisePlan is refused rather than half-understood.
+
+Nothing is swapped under the running process. The archive's database is unpacked beside the
+live one, migrated and integrity-checked there, and only then copied in through a single
+`ATTACH` transaction; the photos follow with one directory rename. A restore that fails at
+any point leaves the existing data exactly as it was, and no restart is needed after one
+that succeeds.
+
+```sh
+curl -OJ http://localhost:8080/backup                      # same archive the button gives you
+curl -F archive=@speiseplan-backup-2026-09-14.zip \
+     -F confirm=RESTORE http://localhost:8080/restore      # and the way back
+```
+
+Both endpoints are as unauthenticated as everything else here — see [there is no
+login](#there-is-no-login). Behind Home Assistant ingress that is Home Assistant's
+business; on a published port, anyone who can reach it can already rewrite the plan a
+recipe at a time, and restore only makes that quicker. If that matters on your network,
+put a reverse proxy in front and add basic auth there.
 
 ## Build & deploy
 
@@ -263,6 +298,7 @@ German), the first category/tag, and photos are all mapped over.
 ## Status
 
 Complete: plan/week views, tap-to-stage (scroll-safe), day assignment, recipe
-detail (edit + ingredients + method), photos (URL or upload), Mealie import, and a
-deployable single binary / Docker image. See `mise-build-plan.md` for the original
-spec and the documented v1 non-goals (live cross-device sync, shopping list).
+detail (edit + ingredients + method), photos (URL or upload), Mealie import,
+backup/restore, and a deployable single binary / Docker image. See
+`mise-build-plan.md` for the original spec and the documented v1 non-goals
+(live cross-device sync, shopping list).

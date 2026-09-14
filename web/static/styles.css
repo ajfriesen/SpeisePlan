@@ -311,3 +311,24 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
 .setting-actions .auth-btn { flex: 1; padding: 9px; }
 .setting-hint { margin: 0; font-size: 12px; line-height: 1.5; color: var(--soft); }
 .setting-hint code { font-family: var(--mono); font-size: 11px; }
+
+/* Backup and restore. The download is an <a> wearing .auth-btn, so it needs the
+   text-centring a <button> gets for free; the restore button is red because it
+   is the one control here that throws data away. */
+.auth-btn { display: block; width: 100%; text-align: center; text-decoration: none; }
+.auth-btn-danger { background: var(--red); }
+.setting-file {
+  font-family: var(--sans); font-size: 13px; color: var(--soft);
+  border: 1px dashed var(--hair); border-radius: 10px; padding: 10px; background: var(--paper);
+}
+.setting-file::file-selector-button {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .06em;
+  border: 1px solid var(--hair); border-radius: 7px; padding: 6px 9px; margin-right: 10px;
+  background: var(--panel); color: var(--ink); cursor: pointer;
+}
+.setting-confirm { display: flex; flex-direction: column; gap: 6px; }
+.setting-input {
+  border: 1px solid var(--hair); border-radius: 10px; padding: 10px 11px; background: var(--paper);
+  font-family: var(--mono); font-size: 13px; letter-spacing: .12em; color: var(--ink); width: 100%;
+}
+.setting-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; color: var(--ink); }

@@ -97,12 +97,18 @@ type apiInfo struct {
 // apiInfoHandler reports identity and clock so clients never have to guess.
 // The instance id is what the Home Assistant integration keys its device on.
 func (s *Server) apiInfoHandler(w http.ResponseWriter, r *http.Request) {
+	instanceID, err := s.st.InstanceID(r.Context())
+	if err != nil {
+		log.Printf("api info: instance id: %v", err)
+		writeAPIErr(w, http.StatusInternalServerError, "could not read this instance's id")
+		return
+	}
 	now := time.Now()
 	_, offset := now.Zone()
 	writeAPIJSON(w, http.StatusOK, apiInfo{
 		App:              "speiseplan",
 		Version:          s.version,
-		InstanceID:       s.instanceID,
+		InstanceID:       instanceID,
 		Timezone:         localTimezone(),
 		UTCOffsetSeconds: offset,
 		Today:            now.Format(time.DateOnly),

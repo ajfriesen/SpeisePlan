@@ -20,6 +20,21 @@ func (q *Queries) GetMeta(ctx context.Context, key string) (string, error) {
 	return value, err
 }
 
+const insertMetaIfAbsent = `-- name: InsertMetaIfAbsent :exec
+INSERT INTO app_meta (key, value) VALUES (?, ?)
+ON CONFLICT(key) DO NOTHING
+`
+
+type InsertMetaIfAbsentParams struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
+func (q *Queries) InsertMetaIfAbsent(ctx context.Context, arg InsertMetaIfAbsentParams) error {
+	_, err := q.db.ExecContext(ctx, insertMetaIfAbsent, arg.Key, arg.Value)
+	return err
+}
+
 const setMeta = `-- name: SetMeta :exec
 INSERT INTO app_meta (key, value) VALUES (?, ?)
 ON CONFLICT(key) DO UPDATE SET value=excluded.value

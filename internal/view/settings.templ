@@ -25,7 +25,8 @@ templ SettingsLayout(title string) {
 	</html>
 }
 
-// Settings shows the values the Home Assistant integration asks for.
+// Settings shows the values the Home Assistant integration asks for, and the
+// two controls that move this instance's data in and out.
 templ Settings(instanceID, version string) {
 	@SettingsLayout("Settings") {
 		<div class="auth-card">
@@ -39,15 +40,102 @@ templ Settings(instanceID, version string) {
 				<div class="setting-label">Instance ID</div>
 				<div class="setting-value">{ instanceID }</div>
 				<p class="setting-hint">
-					Identifies this SpeisePlan to Home Assistant. It lives in the database —
-					restoring a backup with a different one makes Home Assistant treat this as
-					a new device.
+					Identifies this SpeisePlan to Home Assistant. It lives in the database,
+					so a backup carries it along: restore one here and Home Assistant keeps
+					talking to the same device.
 				</p>
 			</div>
 			<div class="setting">
 				<div class="setting-label">Version</div>
 				<div class="setting-value">{ version }</div>
 			</div>
+			@backupSetting()
+			@restoreSetting()
+			<a class="auth-alt" href=".">Back to app</a>
+		</div>
+	}
+}
+
+// backupSetting offers the whole instance as one file.
+templ backupSetting() {
+	<div class="setting">
+		<div class="setting-label">Backup</div>
+		<p class="setting-hint">
+			One zip holding every recipe, the planned week, all uploaded photos and this
+			instance's ID. The database inside is a consistent snapshot, so it is safe to
+			download while SpeisePlan is in use.
+		</p>
+		<div class="setting-actions">
+			<a class="auth-btn" href="backup" download>Download backup</a>
+		</div>
+	</div>
+}
+
+// restoreSetting takes one back. The typed confirmation is the only friction in
+// SpeisePlan on purpose: this is the one action that discards data outright, and
+// the app has no login standing in front of it.
+templ restoreSetting() {
+	<form class="setting" method="post" action="restore" enctype="multipart/form-data">
+		<div class="setting-label">Restore</div>
+		<p class="setting-hint">
+			Replaces everything here with the contents of a backup — recipes, the plan and
+			the photos alike. Whatever is in this SpeisePlan now is discarded, so download
+			a backup first if you might want it back. A backup from an older SpeisePlan is
+			upgraded as it is restored.
+		</p>
+		<input class="setting-file" type="file" name="archive" accept=".zip,application/zip" required/>
+		<label class="setting-confirm">
+			<span class="setting-hint">Type <strong>RESTORE</strong> to confirm</span>
+			<input
+				class="setting-input"
+				type="text"
+				name="confirm"
+				autocomplete="off"
+				autocapitalize="characters"
+				spellcheck="false"
+				placeholder="RESTORE"
+				required
+			/>
+		</label>
+		<div class="setting-actions">
+			<button class="auth-btn auth-btn-danger" type="submit">Restore from backup</button>
+		</div>
+	</form>
+}
+
+// RestoreOutcome is what the restore result page reports: one sentence about
+// what happened, and — when it worked — what arrived.
+type RestoreOutcome struct {
+	OK      bool
+	Message string
+	Details []string
+}
+
+// RestoreResult is the page a restore lands on, in both directions. It is a
+// page rather than a redirect so its links stay relative and survive a Home
+// Assistant ingress prefix.
+templ RestoreResult(out RestoreOutcome) {
+	@SettingsLayout("Restore") {
+		<div class="auth-card">
+			<div class="auth-title">
+				if out.OK {
+					Restored
+				} else {
+					Not restored
+				}
+			</div>
+			<p class="auth-sub">{ out.Message }</p>
+			if len(out.Details) > 0 {
+				<div class="setting">
+					<div class="setting-label">Now in SpeisePlan</div>
+					<ul class="setting-list">
+						for _, d := range out.Details {
+							<li>{ d }</li>
+						}
+					</ul>
+				</div>
+			}
+			<a class="auth-btn" href="settings">Back to settings</a>
 			<a class="auth-alt" href=".">Back to app</a>
 		</div>
 	}
